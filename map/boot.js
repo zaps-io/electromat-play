@@ -57,7 +57,7 @@ function main(bundle) {
   let lastFrame = 0;
   const held = new Set();
 
-  const layersOn = { roads: true, rail: true, hubs: true, military: false, wonders: false, trade: true };
+  const layersOn = { roads: true, rail: true, hubs: true, military: false, wonders: false, trade: false };
   const model = createModel(w);
   model.setData("infrastructure", infrastructure);
   model.setData("trade", trade);
@@ -301,7 +301,7 @@ function main(bundle) {
     }
     const kits = site?.kits;
     $("sheet-kits").textContent = kits
-      ? `DC ${kits.dc || 0} · MCS ${kits.mcs || 0} · BESS ${kits.bess || 0} · Lounge ${kits.lounge || 0} · Market ${kits.market || 0}`
+      ? `DC fast ${kits.dc || 0} · BESS ${kits.bess || 0} · Lounge ${kits.lounge || 0} · Market ${kits.market || 0} · MCS ${kits.mcs || 0}`
       : "";
     syncDocks();
     scheduleHash();
@@ -388,7 +388,7 @@ function main(bundle) {
       return `<p>Rival depots stay rival depots. Zaps expands only along open corridors.</p><ul class="adv-list">${rows}</ul>`;
     }
     const owned = sites.filter((s) => s.owner === 1);
-    const rows = owned.map((s) => `<li><i style="background:${esc(s.color)}"></i><b>${esc(s.name)}</b><span>DC ${s.kits.dc} · MCS ${s.kits.mcs}</span></li>`).join("");
+    const rows = owned.map((s) => `<li><i style="background:${esc(s.color)}"></i><b>${esc(s.name)}</b><span>DC fast ${s.kits.dc}</span></li>`).join("");
     const gate = e?.ageGate?.() || "";
     return `<p>${esc(bag.age || "Pilot age")}${gate ? ` · ${esc(gate)}` : " · age gate open"}</p>
       <p>Grid ${esc(String(bag.grid ?? 0))}/${esc(String(bag.gridCap ?? 0))} MW · Permits ${Math.floor(bag.permits || 0)} · Crews ${bag.crewsIdle ?? 0}/${bag.crewsAll ?? 0}</p>
@@ -526,7 +526,7 @@ function main(bundle) {
   function bannerTip(city) {
     const site = siteOf(city);
     const line = city.yieldText
-      ? `${esc(city.yieldText.chargers)} DC · ${esc(city.yieldText.mcs)} MCS · ${esc(city.yieldText.mw)} MW · ${esc(city.yieldText.trucks)}/day · ${esc(city.yieldText.revenue)}/day`
+      ? `${esc(city.yieldText.cars)} cars/day · ${esc(city.yieldText.av)} AV sessions · ${esc(city.yieldText.chargers)} DC fast · ${esc(city.yieldText.mw)} MW · ${esc(city.yieldText.revenue)}/day`
       : esc(popShort(city.population));
     const bits = [`<b>${esc(city.name)}</b> <span class="muted">· ${line}</span>`];
     if (site?.owner === 1) bits.push(`<b style="color:#E63225">Zaps depot</b> · double-click the yard`);
@@ -550,7 +550,7 @@ function main(bundle) {
       ["roads", "Roads"],
       ["rail", "Rail"],
       ["hubs", "Ports & air"],
-      ["trade", "Freight"],
+      ["trade", "Freight arcs"],
     ].map(([id, label]) => `<button type="button" class="ml-row ${layersOn[id] ? "on" : ""}" data-layer="${id}">${label}</button>`).join("");
     dockEl.appendChild(btn);
     $("lens-area").appendChild(pop);
