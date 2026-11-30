@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("a crew builds a DC row, traffic pays, and the age advances", async ({ page }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 1600, height: 900 });
-  await page.goto("/");
+  await page.goto("/?yard=1");
   await page.waitForFunction(() => window.__EMPIRE_SMOKE__?.ready);
   await page.waitForTimeout(400);
 

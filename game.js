@@ -143,6 +143,8 @@
     marquee: null,
     fps: 60,
     shot: null,
+    view: "map",
+    yardCity: null,
     notes: [],
     pings: [],
     nextUndercut: 28,
@@ -340,7 +342,11 @@
   }
 
   function setPlotOwner(city, factionId) {
+    if (!city || factionId == null) return false;
+    // Rival depots never become the player's. Open corridors can still be founded.
+    if (factionId === FACTION.zaps && (city.lockedRival || (city.owner && city.owner !== FACTION.zaps))) return false;
     city.owner = factionId;
+    if (factionId !== FACTION.zaps) city.lockedRival = true;
     const ci = cities.indexOf(city);
     for (let r = city.row - 3; r <= city.row + 3; r++) {
       for (let c = city.col - 3; c <= city.col + 3; c++) {
@@ -349,6 +355,7 @@
     }
     landDirty = true;
     miniDirty = true;
+    return true;
   }
 
   function phx() { return cities.find((c) => c.id === "phoenix"); }
@@ -880,12 +887,16 @@
       const attackers = units.filter((u) => !u.garrison && u.faction !== city.owner && inPlot(u, city));
       const defenders = units.filter((u) => !u.garrison && u.faction === city.owner && inPlot(u, city));
       if (attackers.length && !defenders.length) {
-        city.contest = Math.min(1, city.contest + dt / 12);
-        city.attacker = attackers[0].faction;
-        if (city.contest >= 1) {
-          setPlotOwner(city, attackers[0].faction);
+        const next = attackers[0].faction;
+        if (next === FACTION.zaps && city.lockedRival) {
           city.contest = 0;
-          notify(`${FACTION_NAME[attackers[0].faction]} took ${city.name}`, "attack", city.col, city.row);
+        } else {
+          city.contest = Math.min(1, city.contest + dt / 12);
+          city.attacker = next;
+          if (city.contest >= 1 && setPlotOwner(city, next)) {
+            city.contest = 0;
+            notify(`${FACTION_NAME[next]} took ${city.name}`, "attack", city.col, city.row);
+          } else if (city.contest >= 1) city.contest = 0;
         }
       } else if (city.contest > 0) city.contest = Math.max(0, city.contest - dt / 9);
     }
@@ -1052,6 +1063,7 @@
   }
 
   function doPan(dt) {
+    if (state.view !== "yard") return;
     const panSpeed = 780 * dt;
     if (keys["arrowleft"]) camera.x += panSpeed;
     if (keys["arrowright"]) camera.x -= panSpeed;
@@ -2577,8 +2589,10 @@
     window.addEventListener("resize", resize);
     window.addEventListener("keydown", (e) => {
       if (e.target && e.target.matches && e.target.matches("input, textarea")) return;
-      keys[e.key.toLowerCase()] = true;
       const k = e.key.toLowerCase();
+      if (state.view !== "yard") return;
+      keys[k] = true;
+      if (k === "m") { e.preventDefault(); leaveYard(); return; }
       if (k === "tab") {
         e.preventDefault();
         state.cardPage = state.cardPage ? 0 : 1;
@@ -2672,6 +2686,7 @@
       const rect = mini.getBoundingClientRect();
       focus(((e.clientX - rect.left) / rect.width) * COLS, ((e.clientY - rect.top) / rect.height) * ROWS, Math.max(camera.zoom, 0.7));
     });
+    $("btn-map").addEventListener("click", (e) => { e.stopPropagation(); leaveYard(); });
     $("btn-age").addEventListener("click", () => {
       if (ageGate()) return;
       const next = AGES[state.age + 1];
@@ -2919,6 +2934,69 @@
     };
   }
 
+  function kitCounts(id) {
+    const counts = { dc: 0, mcs: 0, bess: 0, lounge: 0, market: 0, hq: 0 };
+    for (const b of buildings) {
+      const city = cityOf(b);
+      if (!city || city.id !== id) continue;
+      if (counts[b.kind] != null) counts[b.kind] += 1;
+    }
+    return counts;
+  }
+
+  function canFound(id) {
+    const city = cities.find((c) => c.id === id);
+    if (!city || city.owner || city.lockedRival) return { ok: false, reason: "That corridor is not open." };
+    if (state.age < 1) return { ok: false, reason: "Fleet age unlocks a second depot." };
+    if (!canAfford(BUILD.hq.cost)) return { ok: false, reason: "Need $80K and 30 permits." };
+    return { ok: true, reason: "" };
+  }
+
+  function foundSite(id) {
+    const gate = canFound(id);
+    if (!gate.ok) return gate;
+    const city = cities.find((c) => c.id === id);
+    payCost(BUILD.hq.cost);
+    if (!setPlotOwner(city, FACTION.zaps)) return { ok: false, reason: "Rival sites never become Zaps." };
+    if (!buildings.some((b) => b.kind === "hq" && cityOf(b) && cityOf(b).id === city.id)) {
+      buildings.push(makeBuilding("hq", city.col - 3, city.row - 3, FACTION.zaps, 1));
+    }
+    if (!units.some((u) => u.faction === FACTION.zaps && !u.garrison && cityOf(u) && cityOf(u).id === city.id)) {
+      units.push(makeUnit("crew", FACTION.zaps, city.col + 0.4, city.row + 1.6));
+    }
+    revealDisk(city.col, city.row, 16, 2);
+    notify(`Depot founded in ${city.name}`, "info", city.col, city.row);
+    syncHud();
+    return { ok: true, reason: "" };
+  }
+
+  function syncViewClass() {
+    document.body.classList.toggle("view-map", state.view === "map");
+    document.body.classList.toggle("view-yard", state.view === "yard");
+  }
+
+  function enterYard(id) {
+    const city = (id && cities.find((c) => c.id === id)) || state.yardCity || phx();
+    if (!city || city.owner !== FACTION.zaps) return false;
+    state.yardCity = city;
+    state.view = "yard";
+    state.build = null;
+    syncViewClass();
+    $("city-name").textContent = city.name;
+    focus(city.col, city.row + 0.8, 1.02, 80);
+    window.dispatchEvent(new Event("empire-view"));
+    syncHud();
+    return true;
+  }
+
+  function leaveYard() {
+    state.view = "map";
+    state.build = null;
+    syncViewClass();
+    window.dispatchEvent(new Event("empire-view"));
+    syncHud();
+  }
+
   function boot() {
     buildTerrain();
     const params = new URLSearchParams(location.search);
@@ -2933,6 +3011,9 @@
     buildCard();
     bind();
     resize();
+    state.yardCity = phx();
+    state.view = document.body.classList.contains("view-yard") ? "yard" : "map";
+    syncViewClass();
     if (!shot) focus(phx().col, phx().row + 0.8, 1.02, 80);
     if (shot === "age") showBanner("FLEET AGE");
     if (shot === "traffic") {
@@ -2965,6 +3046,30 @@
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+    window.__EMPIRE__ = {
+      view: () => state.view,
+      yardId: () => state.yardCity && state.yardCity.id,
+      cities: () => cities.map((c) => ({ id: c.id, name: c.name, owner: c.owner || 0, lockedRival: !!c.lockedRival })),
+      kits: (id) => kitCounts(id),
+      resources: () => ({
+        capital: state.res.capital,
+        permits: state.res.permits,
+        copper: state.res.copper,
+        steel: state.res.steel,
+        grid: gridUsed(),
+        gridCap: gridCap(),
+        crewsIdle: idleCrews().length,
+        crewsAll: crewsOf(FACTION.zaps).length,
+        age: AGES[state.age].name,
+        ageIndex: state.age,
+      }),
+      factionName: FACTION_NAME,
+      ageGate: () => ageGate(),
+      canFound: (id) => canFound(id),
+      foundSite: (id) => foundSite(id),
+      enterYard: (id) => enterYard(id),
+      leaveYard: () => leaveYard(),
+    };
     window.__EMPIRE_SMOKE__ = {
       ready: true,
       sprites: () => art.ready,

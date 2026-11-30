@@ -14,9 +14,20 @@ html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #c4a474;
+  background: #0d2a47;
   color: var(--cream);
   font-family: "Barlow Condensed", sans-serif;
+}
+
+body.view-yard {
+  background: #c4a474;
+  font-family: "Barlow Condensed", sans-serif;
+}
+
+body.view-map {
+  background: #0d2a47;
+  color: #efe4c6;
+  font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
 }
 
 #world {
@@ -30,7 +41,7 @@ html, body {
   background: #c4a474;
 }
 
-.panel {
+body.view-yard .panel {
   background: var(--char);
   border: 2px solid var(--amber);
   box-shadow: inset 0 0 0 1px #3a3328;
@@ -181,7 +192,8 @@ html, body {
   color: var(--amber);
 }
 
-#btn-age {
+#btn-age,
+#btn-map {
   height: 36px;
   background: var(--red);
   color: var(--cream);
@@ -469,3 +481,107 @@ html, body {
 }
 
 .float.hold { opacity: 1; }
+
+/* World map (usaciv chrome) vs the yard. */
+body.view-map .yard-hud { display: none !important; }
+body.view-yard #map { visibility: hidden !important; pointer-events: none !important; }
+body.view-map #world { visibility: hidden; pointer-events: none; }
+body.view-yard #topbar,
+body.view-yard #lens-area,
+body.view-yard #hex-minimap-wrap,
+body.view-yard #tooltip,
+body.view-yard #site-sheet,
+body.view-yard #advisors,
+body.view-yard #search-results,
+body.view-yard #toast,
+body.view-yard #help-card,
+body.view-yard #loading,
+body.view-yard .minimap-toggle { display: none !important; }
+
+body.view-map .wordmark {
+  top: 4px;
+  left: 14px;
+  transform: none;
+  height: 32px;
+  z-index: 30;
+}
+body.view-map .brand { min-width: 118px; visibility: hidden; }
+body.view-map #map { z-index: 1; }
+body.view-map #topbar,
+body.view-map #lens-area,
+body.view-map #hex-minimap-wrap,
+body.view-map #tooltip,
+body.view-map #site-sheet,
+body.view-map #advisors,
+body.view-map #search-results,
+body.view-map #toast,
+body.view-map #help-card,
+body.view-map .minimap-toggle { z-index: 12; }
+
+#site-sheet, #advisors, #help-card {
+  color: #efe4c6;
+  font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+}
+#site-sheet {
+  position: fixed;
+  top: 52px;
+  right: 12px;
+  width: 320px;
+  max-height: calc(100vh - 230px);
+  z-index: 14;
+  padding: 12px 14px 14px;
+  overflow: auto;
+}
+#site-sheet h2, #help-card h2, #advisors b {
+  margin: 0 0 4px;
+  font-family: "Palatino Linotype", Palatino, Georgia, serif;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  color: #ecd08e;
+}
+#site-sheet p, #help-card p { margin: 6px 0; line-height: 1.35; font-size: 13px; }
+#sheet-close, #adv-close, #help-close { position: absolute; top: 8px; right: 8px; }
+#sheet-yields { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; font-weight: 700; font-size: 13px; }
+#sheet-yields .yp { display: inline-flex; align-items: center; gap: 3px; }
+#sheet-kits { color: #b9ab88; font-size: 12px; }
+.sheet-actions { display: flex; gap: 8px; margin-top: 10px; }
+.sheet-actions button, #adv-tabs button {
+  background: linear-gradient(180deg, #3a5068, #223244);
+  border: 1px solid #c9a45c;
+  color: #ecd08e;
+  border-radius: 4px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-family: "Palatino Linotype", Palatino, Georgia, serif;
+}
+.sheet-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
+#advisors {
+  position: fixed;
+  top: 52px;
+  left: 12px;
+  bottom: 12px;
+  width: 340px;
+  z-index: 14;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#advisors[hidden] { display: none !important; }
+.adv-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.adv-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.adv-tabs button.on { background: linear-gradient(180deg, #5a4a24, #3a2f15); }
+#adv-body { overflow: auto; font-size: 13px; line-height: 1.4; }
+.adv-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.adv-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(201, 164, 92, 0.25); }
+.adv-list i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.adv-list span { margin-left: auto; color: #b9ab88; }
+#help-card {
+  position: fixed;
+  top: 64px;
+  right: 16px;
+  width: min(420px, calc(100vw - 32px));
+  z-index: 30;
+  padding: 16px 16px 12px;
+}
+#sheet-role { color: #efe4c6; }
