@@ -586,10 +586,23 @@
   function placeBuilding(kind, col, row) {
     const spec = BUILD[kind];
     if (!spec || spec.train) return false;
-    if (!fits(kind, col, row, FACTION.zaps)) return false;
-    if (!canAfford(spec.cost)) return false;
     const crews = selectedCrews();
-    if (!crews.length) return false;
+    if (!crews.length) {
+      notify("Select a crew truck first (click one, or press .)", "info", col, row);
+      return false;
+    }
+    if (spec.age != null && state.age < spec.age) {
+      notify(`${spec.name} unlocks in ${AGES[spec.age].name}`, "info", col, row);
+      return false;
+    }
+    if (!canAfford(spec.cost)) {
+      notify(`Not enough resources for ${spec.name}`, "info", col, row);
+      return false;
+    }
+    if (!fits(kind, col, row, FACTION.zaps)) {
+      notify("Click an empty pad inside your station fence", "info", col, row);
+      return false;
+    }
     payCost(spec.cost);
     const b = makeBuilding(kind, col, row, FACTION.zaps, 0);
     buildings.push(b);
@@ -597,6 +610,7 @@
       crew.job = { type: "build", id: b.id, c: col + spec.w + 0.35, r: row + spec.h * 0.45 + i * 0.4 };
     });
     state.build = null;
+    notify(`${spec.name} started`, "info", col, row);
     return true;
   }
 
@@ -636,7 +650,7 @@
         q.push({ c, r });
       }
     }
-    if (!found) return [{ c: toC, r: toR }];
+    if (!found) return null;
     const path = [];
     let n = goal;
     while (n) {
@@ -694,7 +708,7 @@
     }
     const destC = queueing ? stallC : stallC;
     const destR = queueing ? stallR + 1.2 + queued * 0.65 : stallR;
-    const path = from ? route(from.c, from.r, destC, destR) : [{ c: destC, r: destR }];
+    const path = (from && route(from.c, from.r, destC, destR)) || [{ c: from ? from.c : destC, r: from ? from.r : destR }, { c: destC, r: destR }];
     vehicles.push({
       id: "v" + (++seq), kind, buildingId: building.id, fare: 0,
       col: path[0].c, row: path[0].r, facing: 1,
@@ -1037,6 +1051,7 @@
     }
     if (!dest) return false;
     const path = route(fromCity.col, fromCity.row, dest.col, dest.row);
+    if (!path || path.length < 2) return false;
     const eta = Math.max(18, path.length * 1.6);
     convoys.push({
       id: "c" + (++seq), faction, col: path[0].c, row: path[0].r,
@@ -2426,6 +2441,8 @@
     const next = AGES[state.age + 1];
     ageBtn.disabled = !!gate;
     ageBtn.textContent = gate || (next ? `Research ${next.name.replace(" AGE", "")}` : "Final age");
+    const hint = $("build-hint");
+    if (hint) hint.textContent = buildHint();
     const idleBtn = $("btn-idle");
     idleBtn.textContent = String(idle);
     idleBtn.classList.toggle("hot", idle > 0);
@@ -2499,6 +2516,19 @@
     renderNotes();
   }
 
+  function showCmdTip(btn) {
+    const tip = $("cmd-tip");
+    if (!tip) return;
+    const spec = BUILD[btn.dataset.build];
+    if (!spec) return;
+    const key = (btn.querySelector("kbd") || {}).textContent || "";
+    const locked = btn.classList.contains("locked");
+    tip.innerHTML = `<b>${spec.name}</b> · ${key}<br>${costTitle(spec)}<br>${locked ? "Locked until that age." : spec.train ? "Click to train." : "Click, then click an empty pad."}`;
+    tip.hidden = false;
+    const r = btn.getBoundingClientRect();
+    tip.style.left = Math.max(8, r.left - 200) + "px";
+    tip.style.top = Math.max(8, r.top - 78) + "px";
+  }
   function cardSlots() { return CARD_PAGES[state.cardPage]; }
   function costTitle(spec) {
     const bits = [];
@@ -2522,7 +2552,9 @@
       btn.type = "button";
       btn.dataset.build = id;
       btn.innerHTML = `<kbd>${HOTKEYS[i].toUpperCase()}</kbd>${ICONS[id] || ""}<span>${spec.name}</span>`;
-      btn.title = costTitle(spec);
+      btn.title = `${costTitle(spec)}. Hotkey ${HOTKEYS[i].toUpperCase()}. ${spec.train ? "Trains at the HQ." : "Then click a pad inside the fence."}`;
+      btn.addEventListener("pointerenter", () => showCmdTip(btn));
+      btn.addEventListener("pointerleave", () => { const tip = $("cmd-tip"); if (tip) tip.hidden = true; });
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         if (btn.disabled) return;
@@ -2634,10 +2666,10 @@
         const id = cardSlots()[slot];
         const spec = BUILD[id];
         const locked = spec.age != null && state.age < spec.age;
-        if (!locked && canAfford(spec.cost)) {
-          if (spec.train) train(spec.train);
-          else state.build = state.build === id ? null : id;
-        }
+        if (locked) notify(`${spec.name} unlocks in ${AGES[spec.age].name}`, "info", (state.yardCity || phx()).col, (state.yardCity || phx()).row);
+        else if (!canAfford(spec.cost)) notify(`Not enough resources for ${spec.name}`, "info", (state.yardCity || phx()).col, (state.yardCity || phx()).row);
+        else if (spec.train) train(spec.train);
+        else state.build = state.build === id ? null : id;
       }
       if (k === ".") { e.preventDefault(); cycleIdle(); }
       if (k === "escape") state.build = null;
@@ -2972,10 +3004,29 @@
 
   function canFound(id) {
     const city = cities.find((c) => c.id === id);
-    if (!city || city.owner || city.lockedRival) return { ok: false, reason: "That corridor is not open." };
-    if (state.age < 1) return { ok: false, reason: "Fleet age unlocks a second depot." };
-    if (!canAfford(BUILD.hq.cost)) return { ok: false, reason: "Need $80K and 30 permits." };
-    return { ok: true, reason: "" };
+    if (!city || city.lockedRival || (city.owner && city.owner !== FACTION.zaps)) return { ok: false, reason: "Rival stations stay theirs." };
+    if (city.owner === FACTION.zaps) return { ok: false, reason: "This station is already yours." };
+    if (state.age < 1) return { ok: false, reason: "Research Fleet first: 4 DC dispensers and a warehouse." };
+    const cost = BUILD.hq.cost;
+    if ((state.res.capital || 0) < (cost.capital || 0)) return { ok: false, reason: `Need ${money(cost.capital)} to found a station.` };
+    if ((state.res.permits || 0) < (cost.permits || 0)) return { ok: false, reason: `Need ${cost.permits} permits (you have ${Math.floor(state.res.permits)}).` };
+    return { ok: true, reason: "Fleet age is open. Founding costs $80K and 30 permits." };
+  }
+
+  function buildHint() {
+    if (state.build) {
+      const spec = BUILD[state.build];
+      return `${spec.name} is armed. Click an empty pad inside the fence. Right-click cancels.`;
+    }
+    if (!selectedCrews().length) return "Click a crew truck, or press . — then W places a DC dispenser.";
+    const dc = buildings.filter((b) => b.kind === "dc" && b.faction === FACTION.zaps && b.done).length;
+    const wh = buildings.some((b) => b.kind === "warehouse" && b.faction === FACTION.zaps && b.done);
+    if (state.age < 1) {
+      if (dc < 4) return `DC dispensers ${dc}/4. Press W, then click a pad. The crew stays selected.`;
+      if (!wh) return "Press E for a Warehouse, then click a pad. Fleet needs it.";
+      return "Click Research Fleet. That unlocks the battery, lounge, power cabinet (C), and new stations.";
+    }
+    return "W DC dispenser · C power cabinet · S battery (BESS) · D lounge · A market. Tab flips the card.";
   }
 
   function foundSite(id) {
@@ -3117,11 +3168,26 @@
       notes: () => state.notes.map((n) => n.text),
       brownout: () => isBrownout(),
       convoys: () => convoys.filter((c) => !c.done).length,
+      selectCrew: () => {
+        const city = state.yardCity || phx();
+        const u = units.find((x) => x.faction === FACTION.zaps && x.kind === "crew" && !x.garrison && cityOf(x) && cityOf(x).id === city.id)
+          || units.find((x) => x.faction === FACTION.zaps && x.kind === "crew" && !x.garrison);
+        selection.clear();
+        if (u) selection.add(u.id);
+        syncHud();
+        return u ? worldToScreen(u.col, u.row) : null;
+      },
       crewScreen: () => {
-        const u = units.find((x) => x.faction === FACTION.zaps && x.kind === "crew" && !x.garrison);
+        const city = state.yardCity || phx();
+        const u = units.find((x) => x.faction === FACTION.zaps && x.kind === "crew" && !x.garrison && cityOf(x) && cityOf(x).id === city.id)
+          || units.find((x) => x.faction === FACTION.zaps && x.kind === "crew" && !x.garrison);
         return worldToScreen(u.col, u.row);
       },
       padScreen: () => worldToScreen(phx().col + 1.4, phx().row - 1.6),
+      tile: (dc, dr) => {
+        const city = state.yardCity || phx();
+        return worldToScreen(city.col + dc, city.row + dr);
+      },
       fast: (s) => fast(s),
       place: (kind, col, row) => placeBuilding(kind, col, row),
       train: (kind) => train(kind),

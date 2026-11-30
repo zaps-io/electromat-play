@@ -296,6 +296,7 @@ function main(bundle) {
         : `Open corridor. ${gate?.reason || "Not ready to found."}`;
       found.hidden = false;
       found.disabled = !gate?.ok;
+      found.title = gate?.reason || "Found a Zaps station on this corridor.";
     } else {
       role.textContent = "A metro on the freight map. Zaps depots are the marked corridors.";
     }
