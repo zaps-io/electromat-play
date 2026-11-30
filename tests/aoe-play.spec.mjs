@@ -7,11 +7,9 @@ test("a crew builds a DC row, traffic pays, and the age advances", async ({ page
   await page.waitForFunction(() => window.__EMPIRE_SMOKE__?.ready);
   await page.waitForTimeout(400);
 
-  const crew = await page.evaluate(() => window.__EMPIRE_SMOKE__.crewScreen());
-  await page.mouse.click(crew.x, crew.y);
+  await page.click("#cmd button[data-build=dc]");
   await expect(page.locator("#select-name")).toHaveText(/Crew/);
-
-  await page.keyboard.press("w");
+  await expect(page.locator("#build-hint")).toContainText(/DC dispenser/);
   const pad = await page.evaluate(() => window.__EMPIRE_SMOKE__.padScreen());
   await page.mouse.click(pad.x, pad.y);
   const raising = await page.evaluate(() =>

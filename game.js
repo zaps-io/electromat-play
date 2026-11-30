@@ -30,14 +30,14 @@
 
   const BUILD = {
     hq: { name: "Site HQ", w: 3, h: 3, age: 0, time: 16, cost: { capital: 80000, permits: 30 } },
-    dc: { name: "DC Charger", w: 1, h: 1, age: 0, time: 8, cost: { capital: 20000, copper: 10 }, mw: 0.3 },
+    dc: { name: "DC dispenser", w: 1, h: 1, age: 0, time: 8, cost: { capital: 20000, copper: 10 }, mw: 0.3 },
     warehouse: { name: "Warehouse", w: 2, h: 2, age: 0, time: 8, cost: { capital: 15000 } },
     market: { name: "Market", w: 2, h: 1, age: 0, time: 8, cost: { capital: 30000 } },
     bess: { name: "BESS", w: 2, h: 1, age: 1, time: 12, cost: { capital: 40000, steel: 20 }, mwAdd: 2 },
     lounge: { name: "Lounge", w: 2, h: 2, age: 1, time: 10, cost: { capital: 25000, copper: 10 } },
     mcs: { name: "MCS Bay", w: 2, h: 3, age: 2, time: 14, cost: { capital: 60000, steel: 30, permits: 10 }, mw: 1 },
     sales: { name: "Sales Depot", w: 2, h: 2, age: 1, time: 12, cost: { capital: 45000, steel: 20 } },
-    substation: { name: "Substation", w: 2, h: 2, age: 1, time: 14, cost: { capital: 70000, steel: 40, permits: 10 }, mwAdd: 5 },
+    substation: { name: "Power cabinet", w: 2, h: 2, age: 1, time: 14, cost: { capital: 70000, steel: 40, permits: 10 }, mwAdd: 5 },
     permit: { name: "Permit Office", w: 1, h: 2, age: 1, time: 10, cost: { capital: 35000, permits: 10 } },
     crew: { name: "Crew", train: "crew", cost: { capital: 15000 } },
     scout: { name: "Scout", train: "scout", cost: { capital: 12000 } },
@@ -583,12 +583,23 @@
   function inPlot(ent, city) { return Math.abs(ent.col - city.col) <= 3.4 && Math.abs(ent.row - city.row) <= 3.4; }
   function selectedCrews() { return units.filter((u) => selection.has(u.id) && u.faction === FACTION.zaps && u.kind === "crew" && !u.garrison); }
 
+  function ensureCrew() {
+    const have = selectedCrews();
+    if (have.length) return have;
+    const idle = idleCrews();
+    const pick = idle[0] || crewsOf(FACTION.zaps).find((u) => !u.garrison);
+    if (!pick) return [];
+    selection.clear();
+    selection.add(pick.id);
+    return [pick];
+  }
+
   function placeBuilding(kind, col, row) {
     const spec = BUILD[kind];
     if (!spec || spec.train) return false;
-    const crews = selectedCrews();
+    const crews = ensureCrew();
     if (!crews.length) {
-      notify("Select a crew truck first (click one, or press .)", "info", col, row);
+      notify("No idle crew. Train one from the build bar.", "info", col, row);
       return false;
     }
     if (spec.age != null && state.age < spec.age) {
@@ -804,7 +815,7 @@
     const sub = buildings.some((b) => b.kind === "substation" && b.faction === FACTION.zaps && b.done);
     const lounge = buildings.some((b) => b.kind === "lounge" && b.faction === FACTION.zaps && b.done);
     const owned = cities.filter((c) => c.owner === FACTION.zaps).length;
-    if (!sub) return "Need Substation";
+    if (!sub) return "Need a power cabinet";
     if (!lounge) return "Need Lounge";
     if (owned < 2) return "Need 2 cities";
     if (!canAfford(next.cost)) return "Need resources";
@@ -2452,9 +2463,10 @@
       const locked = spec.age != null && state.age < spec.age;
       const poor = !canAfford(spec.cost);
       const full = spec.train && popUsed() >= popCap();
-      btn.disabled = locked || poor || full;
+      btn.disabled = false;
       btn.classList.toggle("locked", locked);
       btn.classList.toggle("poor", poor || full);
+      btn.setAttribute("aria-disabled", String(locked || poor || full));
       btn.classList.toggle("armed", state.build === btn.dataset.build);
     }
     const selected = [...selection].map((id) => units.find((u) => u.id === id) || buildings.find((b) => b.id === id)).filter(Boolean);
@@ -2522,8 +2534,8 @@
     const spec = BUILD[btn.dataset.build];
     if (!spec) return;
     const key = (btn.querySelector("kbd") || {}).textContent || "";
-    const locked = btn.classList.contains("locked");
-    tip.innerHTML = `<b>${spec.name}</b> · ${key}<br>${costTitle(spec)}<br>${locked ? "Locked until that age." : spec.train ? "Click to train." : "Click, then click an empty pad."}`;
+    const why = blockReason(spec);
+    tip.innerHTML = `<b>${spec.name}</b> · ${key}<br>${costTitle(spec)}<br>${why || (spec.train ? "Click to train." : "Click, then click an empty pad. Right-click cancels.")}`;
     tip.hidden = false;
     const r = btn.getBoundingClientRect();
     tip.style.left = Math.max(8, r.left - 200) + "px";
@@ -2543,6 +2555,23 @@
     if (spec.age) bits.push(AGES[spec.age].name);
     return `${spec.name} — ${bits.join(" · ") || "ready"}`;
   }
+  function blockReason(spec) {
+    if (!spec) return "";
+    if (spec.age != null && state.age < spec.age) return `Unlocks in ${AGES[spec.age].name}.`;
+    if (spec.train && popUsed() >= popCap()) return "Crew cap is full.";
+    if (!canAfford(spec.cost)) return `Need ${costTitle(spec).replace(`${spec.name} — `, "")}.`;
+    return "";
+  }
+  function shortCost(spec) {
+    if (!spec.cost) return spec.train ? "Train" : "";
+    const bits = [];
+    for (const [k, v] of Object.entries(spec.cost)) {
+      if (k === "capital") bits.push(money(v));
+      else if (k === "permits") bits.push(`${v} permits`);
+      else bits.push(`${v} ${k}`);
+    }
+    return bits.join(" · ");
+  }
   function buildCard() {
     const root = $("cmd");
     root.innerHTML = "";
@@ -2551,15 +2580,18 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.dataset.build = id;
-      btn.innerHTML = `<kbd>${HOTKEYS[i].toUpperCase()}</kbd>${ICONS[id] || ""}<span>${spec.name}</span>`;
-      btn.title = `${costTitle(spec)}. Hotkey ${HOTKEYS[i].toUpperCase()}. ${spec.train ? "Trains at the HQ." : "Then click a pad inside the fence."}`;
+      btn.innerHTML = `<kbd>${HOTKEYS[i].toUpperCase()}</kbd>${ICONS[id] || ""}<span class="nm">${spec.name}</span><em>${shortCost(spec)}</em>`;
       btn.addEventListener("pointerenter", () => showCmdTip(btn));
       btn.addEventListener("pointerleave", () => { const tip = $("cmd-tip"); if (tip) tip.hidden = true; });
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (btn.disabled) return;
+        const why = blockReason(spec);
+        if (why) { notify(why, "info", (state.yardCity || phx()).col, (state.yardCity || phx()).row); return; }
         if (spec.train) train(spec.train);
-        else state.build = state.build === id ? null : id;
+        else {
+          ensureCrew();
+          state.build = state.build === id ? null : id;
+        }
         syncHud();
       });
       root.appendChild(btn);
@@ -3016,17 +3048,16 @@
   function buildHint() {
     if (state.build) {
       const spec = BUILD[state.build];
-      return `${spec.name} is armed. Click an empty pad inside the fence. Right-click cancels.`;
+      return `${spec.name} follows the cursor. Click a pad inside the fence. Right-click or Esc cancels.`;
     }
-    if (!selectedCrews().length) return "Click a crew truck, or press . — then W places a DC dispenser.";
     const dc = buildings.filter((b) => b.kind === "dc" && b.faction === FACTION.zaps && b.done).length;
     const wh = buildings.some((b) => b.kind === "warehouse" && b.faction === FACTION.zaps && b.done);
     if (state.age < 1) {
-      if (dc < 4) return `DC dispensers ${dc}/4. Press W, then click a pad. The crew stays selected.`;
-      if (!wh) return "Press E for a Warehouse, then click a pad. Fleet needs it.";
-      return "Click Research Fleet. That unlocks the battery, lounge, power cabinet (C), and new stations.";
+      if (dc < 4) return `Click DC dispenser in the build bar (${dc}/4), then click a pad. A crew is sent for you.`;
+      if (!wh) return "Click Warehouse in the build bar, then click a pad. Fleet needs it.";
+      return "Click Research Fleet. That unlocks the battery, lounge, power cabinet, and new stations.";
     }
-    return "W DC dispenser · C power cabinet · S battery (BESS) · D lounge · A market. Tab flips the card.";
+    return "Click a kit in the build bar, then click a pad. Right-click cancels.";
   }
 
   function foundSite(id) {

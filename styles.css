@@ -386,72 +386,60 @@ body.view-yard .panel {
 
 #cmd {
   position: fixed;
-  left: 1300px;
-  top: 690px;
-  width: 210px;
-  height: 210px;
-  display: grid;
-  grid-template-columns: repeat(3, 70px);
-  grid-template-rows: repeat(3, 70px);
-  gap: 0;
-  z-index: 5;
+  right: 12px;
+  top: 312px;
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 6;
 }
 
 #cmd button {
   position: relative;
-  width: 70px;
-  height: 70px;
-  background: var(--char);
-  color: var(--cream);
-  border: 2px solid var(--amber);
+  width: 100%;
+  height: 40px;
+  background: linear-gradient(180deg, #24364a, #131e2a);
+  color: #efe4c6;
+  border: 1px solid rgba(201, 164, 92, 0.7);
+  border-radius: 4px;
   cursor: pointer;
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 0;
-  font-family: "Barlow Condensed", sans-serif;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  opacity: 1;
+  gap: 8px;
+  padding: 0 8px;
+  font-family: "Palatino Linotype", Palatino, Georgia, serif;
+  font-size: 13px;
+  text-align: left;
 }
 
 #cmd button kbd {
-  position: absolute;
-  left: 3px;
-  top: 1px;
+  flex: none;
+  min-width: 14px;
   font-family: "Share Tech Mono", monospace;
-  font-size: 11px;
-  color: var(--amber);
+  font-size: 10px;
+  color: #b9ab88;
   font-weight: 400;
-  line-height: 1;
 }
 
-#cmd button span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+#cmd button .nm { flex: 1; }
+#cmd button em {
+  font-style: normal;
+  font-size: 11px;
+  color: #ecd08e;
   white-space: nowrap;
-  border: 0;
 }
 
-#cmd button svg { display: block; width: 48px; height: 48px; }
-#cmd button:not(:disabled) svg { opacity: 1; }
-#cmd button.armed { outline: 2px solid var(--cyan); outline-offset: -3px; }
+#cmd button svg { display: block; width: 22px; height: 22px; flex: none; }
+#cmd button.armed { outline: 2px solid #00d4f5; border-color: #ecd08e; }
 #cmd button.locked,
-#cmd button.poor,
-#cmd button:disabled { opacity: 0.38; cursor: not-allowed; }
-#cmd button:not(:disabled) { opacity: 1; }
-#cmd button:hover:not(:disabled) { border-color: var(--cream); }
+#cmd button.poor { opacity: 0.45; }
+#cmd button:hover { border-color: #ecd08e; }
 
 #notes {
   position: fixed;
-  left: 1320px;
-  top: 60px;
+  left: 12px;
+  top: 52px;
   width: 260px;
   height: 240px;
   z-index: 5;
