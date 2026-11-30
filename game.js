@@ -217,49 +217,66 @@
   function isBrownout() { return gridUsed() > gridCap() + 0.001; }
 
   function projectCities() {
-    const raw = [
-      ["sacramento", "Sacramento", -121.49, 38.58, 90],
-      ["reno", "Reno", -119.81, 39.53, 70],
-      ["slc", "Salt Lake City", -111.89, 40.76, 110],
-      ["grandjunction", "Grand Junction", -108.55, 39.06, 40],
-      ["denver", "Denver", -104.99, 39.74, 140],
-      ["la", "Los Angeles", -118.24, 34.05, 220],
-      ["vegas", "Las Vegas", -115.14, 36.17, 160],
-      ["stgeorge", "St. George", -113.58, 37.1, 35],
-      ["flagstaff", "Flagstaff", -111.65, 35.2, 55],
-      ["phoenix", "Phoenix", -112.07, 33.45, 150],
-      ["sandiego", "San Diego", -117.16, 32.72, 130],
-      ["tucson", "Tucson", -110.97, 32.22, 80],
-      ["santafe", "Santa Fe", -105.94, 35.69, 45],
-      ["albuquerque", "Albuquerque", -106.65, 35.08, 90],
-      ["elpaso", "El Paso", -106.49, 31.76, 75],
-      ["dallas", "Dallas", -96.8, 32.78, 180],
-    ].map(([id, name, lon, lat, demand]) => ({
-      id, name, demand, loyalty: 1, owner: 0, contest: 0, attacker: 0,
-      col: ((lon + 122.8) / (122.8 - 95.4)) * (COLS - 18) + 9,
-      row: ((41.8 - lat) / (41.8 - 30.4)) * (ROWS - 18) + 9,
-    }));
-    for (let n = 0; n < 12; n++) {
-      for (let i = 0; i < raw.length; i++) {
-        for (let j = i + 1; j < raw.length; j++) {
-          const dx = raw[j].col - raw[i].col;
-          const dy = raw[j].row - raw[i].row;
-          const cheb = Math.max(Math.abs(dx), Math.abs(dy));
-          if (cheb < 9) {
-            const push = (9 - cheb) / 2 + 0.4;
-            const len = Math.hypot(dx, dy) || 1;
-            raw[j].col += (dx / len) * push;
-            raw[j].row += (dy / len) * push;
-            raw[i].col -= (dx / len) * push;
-            raw[i].row -= (dy / len) * push;
-          }
-        }
-      }
-    }
-    for (const c of raw) {
-      c.col = Math.round(clamp(c.col, 6, COLS - 7));
-      c.row = Math.round(clamp(c.row, 6, ROWS - 7));
-      cities.push(c);
+    // Original sixteen stay on the tiles the western board was built around.
+    // Corridor depots sit east of Dallas, one compound each, so founding them
+    // does not slide Phoenix.
+    const placed = [
+      ["sacramento", "Sacramento", 13, 30, 90],
+      ["reno", "Reno", 23, 22, 70],
+      ["slc", "Salt Lake City", 54, 15, 110],
+      ["grandjunction", "Grand Junction", 68, 26, 40],
+      ["denver", "Denver", 83, 22, 140],
+      ["la", "Los Angeles", 28, 56, 220],
+      ["vegas", "Las Vegas", 39, 45, 160],
+      ["stgeorge", "St. George", 49, 36, 35],
+      ["flagstaff", "Flagstaff", 55, 50, 55],
+      ["phoenix", "Phoenix", 53, 59, 150],
+      ["sandiego", "San Diego", 33, 65, 130],
+      ["tucson", "Tucson", 59, 69, 80],
+      ["santafe", "Santa Fe", 81, 44, 45],
+      ["albuquerque", "Albuquerque", 74, 53, 90],
+      ["elpaso", "El Paso", 77, 71, 75],
+      ["dallas", "Dallas", 117, 64, 180],
+      // Extra compounds sit on free tiles. The hex map, not this grid, is their geography.
+      // I-5
+      ["seattle", "Seattle", 8, 8, 150],
+      ["portland", "Portland", 18, 8, 120],
+      ["sanfrancisco", "San Francisco", 28, 8, 160],
+      ["bakersfield", "Bakersfield", 98, 8, 70],
+      ["fresno", "Fresno", 108, 8, 90],
+      // I-80
+      ["omaha", "Omaha", 118, 8, 80],
+      ["desmoines", "Des Moines", 68, 8, 70],
+      ["chicago", "Chicago", 78, 8, 220],
+      ["toledo", "Toledo", 88, 8, 60],
+      ["cleveland", "Cleveland", 98, 18, 90],
+      // I-40
+      ["amarillo", "Amarillo", 108, 18, 40],
+      ["oklahomacity", "Oklahoma City", 118, 18, 110],
+      ["littlerock", "Little Rock", 98, 28, 70],
+      ["memphis", "Memphis", 108, 28, 100],
+      ["nashville", "Nashville", 118, 28, 120],
+      ["knoxville", "Knoxville", 98, 38, 80],
+      // I-10
+      ["sanantonio", "San Antonio", 108, 38, 140],
+      ["houston", "Houston", 118, 38, 200],
+      ["batonrouge", "Baton Rouge", 98, 48, 80],
+      ["neworleans", "New Orleans", 108, 48, 90],
+      ["jacksonville", "Jacksonville", 118, 48, 120],
+      // I-95
+      ["miami", "Miami", 8, 78, 180],
+      ["savannah", "Savannah", 18, 78, 50],
+      ["richmond", "Richmond", 28, 78, 90],
+      ["washington", "Washington", 98, 58, 180],
+      ["baltimore", "Baltimore", 8, 68, 140],
+      ["philadelphia", "Philadelphia", 18, 68, 180],
+      ["newyork", "New York", 88, 78, 240],
+      ["boston", "Boston", 98, 78, 160],
+    ];
+    for (const [id, name, col, row, demand] of placed) {
+      cities.push({
+        id, name, demand, loyalty: 1, owner: 0, contest: 0, attacker: 0, col, row,
+      });
     }
   }
 
@@ -332,6 +349,13 @@
       ["vegas", "flagstaff"], ["flagstaff", "phoenix"], ["phoenix", "tucson"], ["phoenix", "la"],
       ["flagstaff", "albuquerque"], ["albuquerque", "santafe"], ["santafe", "denver"],
       ["albuquerque", "elpaso"], ["tucson", "elpaso"], ["elpaso", "dallas"],
+      ["seattle", "portland"], ["portland", "sanfrancisco"], ["sanfrancisco", "bakersfield"], ["bakersfield", "fresno"],
+      ["omaha", "desmoines"], ["desmoines", "chicago"], ["chicago", "toledo"], ["toledo", "cleveland"],
+      ["amarillo", "oklahomacity"], ["oklahomacity", "littlerock"], ["littlerock", "memphis"], ["memphis", "nashville"], ["nashville", "knoxville"],
+      ["sanantonio", "houston"], ["houston", "batonrouge"], ["batonrouge", "neworleans"], ["neworleans", "jacksonville"],
+      ["miami", "savannah"], ["savannah", "richmond"], ["richmond", "washington"], ["washington", "baltimore"],
+      ["baltimore", "philadelphia"], ["philadelphia", "newyork"], ["newyork", "boston"],
+      ["fresno", "omaha"], ["knoxville", "jacksonville"],
     ];
     for (const [a, b] of links) {
       lineTiles(byId[a], byId[b], (c, r) => {
