@@ -130,6 +130,7 @@
     tariff: 1,
     rivalTariff: 1,
     paid: 0,
+    served: 0,
     monthPaid: 0,
     floatCount: 0,
     liveFloats: 0,
@@ -720,6 +721,7 @@
     state.res.capital += n;
     state.paid += n;
     state.monthPaid += n;
+    state.served += 1;
     state.floatCount += 1;
     if (!state.shot) spawnFloat(v.col, v.row, `+$${n}`);
   }
@@ -1287,13 +1289,13 @@
     const n2 = hash(c + 17, r * 3 + 5);
     const plot = plotOf[idx(c, r)];
     let pal = {
-      [DESERT]: [[196, 164, 116], [214, 184, 136], [176, 142, 96]],
-      [SCRUB]: [[112, 124, 78], [86, 102, 64], [138, 142, 88]],
-      [VALLEY]: [[78, 118, 70], [102, 142, 78], [64, 96, 58]],
-      [MOUNTAIN]: [[122, 116, 110], [96, 92, 88], [148, 144, 138]],
-      [WATER]: [[42, 104, 146], [30, 82, 122], [58, 128, 168]],
-      [GRAVEL]: [[168, 142, 108], [186, 158, 122], [150, 126, 96]],
-      [ROAD]: [[58, 56, 62], [48, 46, 52], [72, 68, 64]],
+      [DESERT]: [[196, 164, 92], [214, 184, 108], [168, 138, 74]],
+      [SCRUB]: [[118, 140, 68], [92, 118, 58], [146, 158, 78]],
+      [VALLEY]: [[78, 128, 62], [104, 148, 70], [62, 108, 50]],
+      [MOUNTAIN]: [[176, 172, 156], [148, 144, 130], [204, 206, 196]],
+      [WATER]: [[24, 74, 118], [16, 52, 92], [40, 112, 158]],
+      [GRAVEL]: [[188, 170, 114], [206, 188, 130], [164, 146, 94]],
+      [ROAD]: [[132, 112, 74], [112, 94, 62], [156, 136, 92]],
     }[b];
     if (plot >= 0 && cities[plot].owner === FACTION.zaps && (b === GRAVEL || b === ROAD)) {
       if (state.age >= 2) pal = [[168, 164, 156], [184, 180, 172], [150, 146, 140]];
@@ -1497,7 +1499,7 @@
           const v = vis[idx(c, r)];
           if (v === 2) continue;
           poly(g, tilePoly(c, r));
-          g.fillStyle = v === 0 ? "rgba(62,44,28,0.9)" : "rgba(62,44,28,0.28)";
+          g.fillStyle = v === 0 ? "rgba(14,24,36,0.88)" : "rgba(18,32,48,0.28)";
           g.fill();
         }
       }
@@ -1512,13 +1514,13 @@
         for (let c = 0; c < COLS; c++) {
           const o = owner[idx(c, r)];
           const b = biome[idx(c, r)];
-          let col = [120, 132, 86];
-          if (b === DESERT) col = [176, 146, 96];
-          else if (b === MOUNTAIN) col = [120, 116, 112];
-          else if (b === WATER) col = [40, 100, 150];
-          else if (b === ROAD) col = [70, 64, 58];
-          else if (b === GRAVEL) col = [150, 126, 96];
-          else if (b === VALLEY) col = [70, 120, 68];
+          let col = [118, 140, 68];
+          if (b === DESERT) col = [196, 164, 92];
+          else if (b === MOUNTAIN) col = [176, 172, 156];
+          else if (b === WATER) col = [24, 74, 118];
+          else if (b === ROAD) col = [132, 112, 74];
+          else if (b === GRAVEL) col = [188, 170, 114];
+          else if (b === VALLEY) col = [78, 128, 62];
           if (o && dot[o]) col = col.map((v, i) => v * 0.4 + dot[o][i] * 0.6);
           const p = (r * COLS + c) * 4;
           img.data[p] = col[0];
@@ -3062,6 +3064,9 @@
         crewsAll: crewsOf(FACTION.zaps).length,
         age: AGES[state.age].name,
         ageIndex: state.age,
+        served: state.served,
+        paid: state.paid,
+        time: state.time,
       }),
       factionName: FACTION_NAME,
       ageGate: () => ageGate(),

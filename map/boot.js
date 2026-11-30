@@ -13,6 +13,7 @@ import { createModel } from "../vendor/usaciv/js/ext/layers/model.js";
 import { makeLayers } from "../vendor/usaciv/js/ext/layers/layers.js";
 import { tips } from "../vendor/usaciv/js/ext/layers/tips.js";
 import { createEmpireLayer, empireSites } from "./sites.js";
+import { CHARGE_YIELDS, stampCharge } from "./charge.js";
 
 const TOP = 40;
 const $ = (id) => document.getElementById(id);
@@ -155,7 +156,9 @@ function main(bundle) {
     const box = dockBox();
     state.bannerBounds = { x0: box.l, x1: cam.w - box.r };
     refreshBadges();
-    hits = drawBanners(ctx, cam, w, state, nation.yields, nation);
+    const bag = empire()?.resources?.() || {};
+    stampCharge(cities, empireSites(empire, pack), bag);
+    hits = drawBanners(ctx, cam, w, state, CHARGE_YIELDS, nation);
     minimap.draw();
   }
 
@@ -271,9 +274,10 @@ function main(bundle) {
     const st = (city.states || []).join(" · ");
     $("sheet-name").textContent = city.name;
     $("sheet-meta").textContent = `${popShort(city.population)} · ${city.full || st || "Metro"}`;
-    $("sheet-yields").innerHTML = (nation.yields || []).map((y) => {
-      const v = city.yields?.[y.key];
-      return `<span class="yp" style="color:${esc(y.color)}" title="${esc(y.label)}">${glyph(y, 13)} ${esc(compact(v))}</span>`;
+    stampCharge(cities, empireSites(empire, pack), empire()?.resources?.() || {});
+    $("sheet-yields").innerHTML = CHARGE_YIELDS.map((y) => {
+      const v = city.yieldText?.[y.key] ?? "–";
+      return `<span class="yp" style="color:${esc(y.color)}" title="${esc(y.label)}">${glyph(y, 13)} ${esc(v)}</span>`;
     }).join("");
     const role = $("sheet-role");
     const enter = $("sheet-enter");
@@ -521,7 +525,10 @@ function main(bundle) {
   }
   function bannerTip(city) {
     const site = siteOf(city);
-    const bits = [`<b>${esc(city.name)}</b> <span class="muted">· ${esc(popShort(city.population))}</span>`];
+    const line = city.yieldText
+      ? `${esc(city.yieldText.chargers)} DC · ${esc(city.yieldText.mcs)} MCS · ${esc(city.yieldText.mw)} MW · ${esc(city.yieldText.trucks)}/day · ${esc(city.yieldText.revenue)}/day`
+      : esc(popShort(city.population));
+    const bits = [`<b>${esc(city.name)}</b> <span class="muted">· ${line}</span>`];
     if (site?.owner === 1) bits.push(`<b style="color:#E63225">Zaps depot</b> · double-click the yard`);
     else if (site?.owner > 1) bits.push(`<b style="color:${esc(site.color)}">${esc(site.factionName)}</b> · rival depot, no takeover`);
     else if (site?.role === "open") bits.push(`<span class="muted">Open corridor</span>`);

@@ -130,7 +130,9 @@ const metrics = new Map(); // `${city.id}|${layout}` -> measured layout (fonts a
 function measure(ctx, city, yields, nation, L) {
   const key = `${city.id}|${L.name}`;
   let m = metrics.get(key);
-  if (m && m.nation === nation && m.yields === yields && m.cityRef === city.name + city.population) return m;
+  const cap = city.capLabel || popShort(city.population);
+  const cityRef = city.name + cap + (city.yieldStamp || "");
+  if (m && m.nation === nation && m.yields === yields && m.cityRef === cityRef) return m;
   ctx.save();
   const runs = smallCapRuns(city.name);
   let nameW = 0;
@@ -142,27 +144,28 @@ function measure(ctx, city, yields, nation, L) {
   const capital = isCapital(city);
   if (capital) nameW += L.star + 3;
   ctx.font = L.pop;
-  const pop = popShort(city.population);
+  const pop = cap;
   const popW = ctx.measureText(pop).width;
-  const growth = growthOf(city);
+  const growth = city.capLabel ? null : growthOf(city);
   const chevW = growth == null ? 0 : L.chev + 3;
   const capW = Math.ceil(Math.max(L.capMin, popW + chevW + 14));
   ctx.font = L.yieldFont;
   const parts = (yields || []).map((yd) => {
-    const t = compact(city.yields?.[yd.key]);
+    const raw = city.yieldText && city.yieldText[yd.key] != null ? city.yieldText[yd.key] : compact(city.yields?.[yd.key]);
+    const t = String(raw);
     return { yd, t, w: ctx.measureText(t).width };
   });
   const yieldsW = parts.reduce((a, p) => a + L.yieldIcon + 2 + p.w + L.yieldGap, 0) - L.yieldGap;
   const growthTxt = growth == null ? "" : `${growth >= 0 ? "+" : "−"}${Math.abs(growth * 100).toFixed(1)}%`;
   const growthW = growthTxt ? ctx.measureText(growthTxt).width : 0;
   ctx.restore();
-  const spec = specialty(city, nation);
+  const spec = city.capLabel ? null : specialty(city, nation);
   const specW = spec ? L.spec + 3 : 0;
   const plateW = capW + 8 + nameW + 8 + specW;
   const tierW = parts.length ? Math.ceil(yieldsW + 18) : 0;
   m = {
     runs, nameW, capital, pop, popW, chevW, capW, parts, yieldsW, tierW, spec, specW, plateW,
-    growth, growthTxt, growthW, nation, yields, cityRef: city.name + city.population,
+    growth, growthTxt, growthW, nation, yields, cityRef,
   };
   metrics.set(key, m);
   return m;
@@ -578,7 +581,7 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
   const { grid } = w;
   const Rpx = grid.R * cam.scale;
   const minPop = popFloor(Rpx);
-  const showYields = Rpx > 24;
+  const showYields = Rpx > 14;
   const L = Rpx < 8 ? LAYOUTS.compact : LAYOUTS.full;
   // count budget: about 0.3 plates per plate-sized patch of screen (the plates themselves stay well under that)
   const unit = L === LAYOUTS.compact ? 170 * 50 : 320 * 90;
