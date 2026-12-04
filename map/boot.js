@@ -16,6 +16,7 @@ import { createEmpireLayer, empireSites } from "./sites.js";
 import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js";
 import { buildNetworkLenses } from "./network-lenses.js";
 import { cityPlan, drawDistrict, hitDistrict } from "./district.js";
+import { artImage, setArtSlot } from "./art-slots.js";
 
 const TOP = 40;
 const $ = (id) => document.getElementById(id);
@@ -322,7 +323,15 @@ function main(bundle) {
     const site = siteOf(city);
     const activeId = yard?.id || site?.id;
     const kits = activeId && empire()?.kits ? empire().kits(activeId) : {};
-    const line = `${compact(f.cars)} cars/day · ${compact(f.av)} AV sessions/day · ${f.mw} MW of charger load`;
+    const metroLine = `Metro total: ${compact(f.cars)} cars/day · ${compact(f.av)} AV sessions/day`;
+    const extras = (empire()?.depots?.(site?.id) || []).filter((d) => d.id !== site?.id);
+    const plan = cityPlan(city, site, layouts[city.id], extras);
+    const yardName = yard?.district || (site?.owner === 1 ? "Downtown" : "");
+    const share = plan.districts.find((d) => d.name === yardName || d.id === String(yardName || "").toLowerCase().replace(/\s+/g, "-"));
+    const yardLine = share
+      ? `This yard (${yardName}): ${compact(share.cars)} cars/day · ${compact(share.av)} AV sessions/day`
+      : "";
+    const line = yardLine ? `${metroLine}. ${yardLine}` : metroLine;
     const built = `On this pad: ${kits.dc || 0} DC dispensers · ${kits.bess || 0} ESS · ${kits.lounge || 0} lounge · ${kits.market || 0} market`;
     const depots = empire()?.depots?.(site?.id) || [];
     if ($("cv-name")) {
@@ -1099,6 +1108,8 @@ function main(bundle) {
     scale: () => cam.scale,
   };
 }
+
+window.__ART_SLOTS__ = { get: artImage, set: setArtSlot };
 
 const loading = $("loading");
 Promise.all([

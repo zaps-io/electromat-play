@@ -1,6 +1,7 @@
 // Stylized district map. Geometry is baked from OpenStreetMap and simplified.
 // Map data (c) OpenStreetMap contributors. No business names, no map tiles.
 import { forecast } from "./charge.js";
+import { artImage } from "./art-slots.js";
 
 function hashStr(s) {
   let h = 2166136261;
@@ -100,13 +101,18 @@ export function cityPlan(city, site, layout, extras = []) {
 
 function heatColor(lens, t) {
   const u = Math.max(0, Math.min(1, t));
-  if (lens === "av") return `rgba(${36 + u * 30}, ${110 + u * 60}, ${170 + u * 40}, 0.55)`;
-  if (lens === "headroom") {
-    const r = Math.round(168 - u * 90);
-    const g = Math.round(90 + u * 80);
-    return `rgba(${r}, ${g}, 64, 0.5)`;
+  if (lens === "av") {
+    return `rgba(${30 + u * 20}, ${90 + u * 40}, ${150 + u * 70}, ${0.28 + u * 0.62})`;
   }
-  return `rgba(${176 + u * 50}, ${96 + u * 24}, 36, 0.5)`;
+  if (lens === "headroom") {
+    const r = Math.round(176 - u * 140);
+    const g = Math.round(70 + u * 120);
+    return `rgba(${r}, ${g}, 48, ${0.35 + (1 - u) * 0.35})`;
+  }
+  const r = Math.round(214 - u * 20);
+  const g = Math.round(176 - u * 130);
+  const b = Math.round(120 - u * 90);
+  return `rgba(${r}, ${g}, ${b}, ${0.22 + u * 0.68})`;
 }
 
 function valueOf(d, lens) {
@@ -144,27 +150,55 @@ function proj(view, u, v, w, h) {
   return [nx * w, ny * h];
 }
 
-function poly(ctx, view, w, h, pts) {
+function strokeChain(ctx, view, w, h, pts) {
   if (!pts || pts.length < 2) return;
-  ctx.beginPath();
-  const p0 = proj(view, pts[0][0] / 1000, pts[0][1] / 1000, w, h);
-  ctx.moveTo(p0[0], p0[1]);
-  for (let i = 1; i < pts.length; i++) {
-    const p = proj(view, pts[i][0] / 1000, pts[i][1] / 1000, w, h);
-    ctx.lineTo(p[0], p[1]);
+  let open = false;
+  let prev = null;
+  const at = (pt) => proj(view, pt[0] / 1000, pt[1] / 1000, w, h);
+  for (const pt of pts) {
+    const p = at(pt);
+    const jump = prev ? Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) : 0;
+    if (!prev || jump > 150) {
+      if (open) ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p[0], p[1]);
+      open = true;
+    } else ctx.lineTo(p[0], p[1]);
+    prev = pt;
   }
-  ctx.stroke();
+  if (open) ctx.stroke();
 }
 
-function streetGrid(ctx, w, h, ang) {
+function cityFabric(ctx, w, h, ang) {
   ctx.save();
   ctx.translate(w / 2, h / 2);
   ctx.rotate(ang || 0);
-  ctx.strokeStyle = "rgba(30, 30, 36, 0.16)";
-  ctx.lineWidth = 1;
   const span = Math.hypot(w, h);
-  for (let i = -8; i <= 8; i++) {
-    const o = i * span * 0.055;
+  const step = span * 0.042;
+  ctx.fillStyle = "rgba(30, 30, 36, 0.055)";
+  for (let i = -16; i <= 16; i++) {
+    for (let j = -16; j <= 16; j++) {
+      if ((i + j) & 1) continue;
+      ctx.fillRect(i * step + 2, j * step + 2, step * 0.62, step * 0.62);
+    }
+  }
+  ctx.strokeStyle = "rgba(30, 30, 36, 0.22)";
+  ctx.lineWidth = 1.1;
+  for (let i = -14; i <= 14; i++) {
+    const o = i * step;
+    ctx.beginPath();
+    ctx.moveTo(o, -span);
+    ctx.lineTo(o, span);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-span, o);
+    ctx.lineTo(span, o);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(30, 30, 36, 0.5)";
+  ctx.lineWidth = 2.6;
+  for (let i = -12; i <= 12; i += 4) {
+    const o = i * step;
     ctx.beginPath();
     ctx.moveTo(o, -span);
     ctx.lineTo(o, span);
@@ -190,7 +224,7 @@ function hills(ctx, w, h, side) {
   ctx.font = "600 13px sans-serif";
   const label = "Mountains";
   if (side === "n") ctx.fillText(label, 16, 22);
-  else if (side === "s") ctx.fillText(label, 16, h - 16);
+  else if (side === "s") ctx.fillText(label, 188, h - 22);
   else if (side === "w") ctx.fillText(label, 12, 28);
   else ctx.fillText(label, w - 96, 28);
   ctx.restore();
@@ -208,151 +242,223 @@ function overlaps(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-function placeLabel(ctx, text, anchorX, anchorY, w, h, placed, font) {
-  ctx.font = font;
-  const tw = ctx.measureText(text).width;
-  const boxH = 16;
-  const tries = [
-    [12, -18], [12, 14], [-tw - 14, -18], [-tw - 14, 14], [12, -34], [-tw - 14, -34],
-  ];
-  for (const [dx, dy] of tries) {
-    const box = { x: anchorX + dx, y: anchorY + dy - 12, w: tw + 4, h: boxH };
-    if (box.x < 4 || box.y < 4 || box.x + box.w > w - 4 || box.y + box.h > h - 4) continue;
-    if (placed.some((p) => overlaps(p, box))) continue;
-    placed.push(box);
-    if (Math.hypot(dx, dy) > 22) {
-      ctx.strokeStyle = "rgba(30, 30, 36, 0.45)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(anchorX, anchorY);
-      ctx.lineTo(box.x + (dx > 0 ? 0 : box.w), box.y + box.h / 2);
-      ctx.stroke();
-    }
-    ctx.fillStyle = "#1e1e24";
-    ctx.fillText(text, box.x, box.y + 12);
-    return box;
-  }
-  return null;
+function ink(ctx, text, x, y) {
+  ctx.strokeStyle = "rgba(245, 240, 232, 0.92)";
+  ctx.lineWidth = 3;
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = "#1e1e24";
+  ctx.fillText(text, x, y);
 }
 
-function shield(ctx, text, x, y, placed, w, h) {
-  ctx.font = "700 11px sans-serif";
-  const tw = ctx.measureText(text).width + 10;
+function placeName(ctx, name, stat, cx, cy, radius, w, h, placed) {
+  const dirs = [[1, -1], [1, 0.2], [1, 1], [-1, -1], [-1, 0.2], [-1, 1], [0, -1], [0, 1.15]];
+  for (const size of [14, 12, 11]) {
+    ctx.font = `600 ${size}px Palatino, Georgia, serif`;
+    const nw = ctx.measureText(name).width;
+    ctx.font = "12px \"Barlow Condensed\", sans-serif";
+    const sw = ctx.measureText(stat).width;
+    const bw = Math.max(nw, sw) + 4;
+    const bh = size + 16;
+    for (const [sx, sy] of dirs) {
+      const x = sx === 0 ? cx - bw / 2 : sx > 0 ? cx + radius + 6 : cx - radius - 6 - bw;
+      const y = cy + sy * (radius * 0.72 + 8) - bh / 2;
+      const box = { x, y, w: bw, h: bh };
+      if (box.x < 2 || box.y < 2 || box.x + box.w > w - 2 || box.y + box.h > h - 2) continue;
+      if (placed.some((p) => overlaps(p, box))) continue;
+      placed.push(box);
+      if (Math.hypot(x + bw / 2 - cx, y + bh / 2 - cy) > radius + 10) {
+        ctx.strokeStyle = "rgba(30, 30, 36, 0.55)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(x + bw / 2, y + 4);
+        ctx.stroke();
+      }
+      ctx.font = `600 ${size}px Palatino, Georgia, serif`;
+      ink(ctx, name, x, y + size);
+      ctx.font = "12px \"Barlow Condensed\", sans-serif";
+      ink(ctx, stat, x, y + size + 13);
+      return;
+    }
+  }
+  ctx.font = "600 11px Palatino, Georgia, serif";
+  ink(ctx, name, cx - ctx.measureText(name).width / 2, cy + 3);
+  ctx.font = "11px \"Barlow Condensed\", sans-serif";
+  ink(ctx, stat, cx - ctx.measureText(stat).width / 2, cy + 16);
+}
+
+function subchains(pts) {
+  const out = [];
+  let cur = [];
+  for (const pt of pts) {
+    const prev = cur[cur.length - 1];
+    if (prev && Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) > 150) {
+      if (cur.length > 1) out.push(cur);
+      cur = [pt];
+    } else cur.push(pt);
+  }
+  if (cur.length > 1) out.push(cur);
+  return out.length ? out : [pts];
+}
+function screenLen(view, pts, w, h) {
+  let n = 0;
+  for (let i = 1; i < pts.length; i++) {
+    if (Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) > 150) continue;
+    const a = proj(view, pts[i - 1][0] / 1000, pts[i - 1][1] / 1000, w, h);
+    const b = proj(view, pts[i][0] / 1000, pts[i][1] / 1000, w, h);
+    n += Math.hypot(a[0] - b[0], a[1] - b[1]);
+  }
+  return n;
+}
+
+function shieldAt(ctx, text, x, y, placed, w, h) {
+  ctx.font = "700 11px \"Barlow Condensed\", sans-serif";
+  const tw = ctx.measureText(text).width + 12;
   const box = { x: x - tw / 2, y: y - 8, w: tw, h: 16 };
-  if (box.x < 2 || box.y < 2 || box.x + box.w > w - 2 || box.y + box.h > h - 2) return;
-  if (placed.some((p) => overlaps(p, box))) return;
+  if (box.x < 2 || box.y < 2 || box.x + box.w > w - 2 || box.y + box.h > h - 2) return false;
+  if (placed.some((p) => overlaps(p, box))) return false;
   placed.push(box);
   ctx.fillStyle = "#1e1e24";
   ctx.fillRect(box.x, box.y, box.w, box.h);
   ctx.strokeStyle = "#e89a2e";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(box.x, box.y, box.w, box.h);
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1);
   ctx.fillStyle = "#f5f0e8";
-  ctx.fillText(text, box.x + 5, box.y + 12);
+  ctx.fillText(text, box.x + 6, box.y + 12);
+  return true;
+}
+
+function legend(ctx, lens, w, h) {
+  const title = lens === "av" ? "AV sessions" : lens === "headroom" ? "Headroom (estimate)" : "Cars / day";
+  const x = 12;
+  const y = Math.max(8, h - 48);
+  ctx.fillStyle = "rgba(245, 240, 232, 0.88)";
+  ctx.fillRect(x, y, 168, 24);
+  ctx.strokeStyle = "#1e1e24";
+  ctx.strokeRect(x, y, 168, 24);
+  for (let i = 0; i < 8; i++) {
+    ctx.fillStyle = heatColor(lens, i / 7);
+    ctx.fillRect(x + 6 + i * 10, y + 6, 10, 12);
+  }
+  ctx.fillStyle = "#1e1e24";
+  ctx.font = "600 11px \"Barlow Condensed\", sans-serif";
+  ctx.fillText(title, x + 90, y + 16);
+}
+
+function forcedLabel(ctx, text, x, y, placed) {
+  ctx.font = "700 12px \"Barlow Condensed\", sans-serif";
+  const tw = ctx.measureText(text).width;
+  const box = { x, y: y - 12, w: tw + 4, h: 16 };
+  placed.push(box);
+  ink(ctx, text, x, y);
 }
 
 export function drawDistrict(ctx, w, h, plan, lens, focus) {
-  const view = viewFor(plan, focus);
+  const view = viewFor(plan);
   ctx.clearRect(0, 0, w, h);
-  const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, "#efe6d4");
-  g.addColorStop(1, "#cbb892");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
-  if ((plan.roads || []).length < 2) {
-    ctx.save();
-    ctx.globalAlpha = 0.9;
-    streetGrid(ctx, w, h, plan.ang || 0);
-    ctx.restore();
-  } else streetGrid(ctx, w, h, plan.ang || 0);
+  const base = artImage("districtBase");
+  if (base) ctx.drawImage(base, 0, 0, w, h);
+  else {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, "#f3ead6");
+    g.addColorStop(1, "#c9b48a");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    cityFabric(ctx, w, h, plan.ang || 0);
+  }
   hills(ctx, w, h, plan.hills);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.strokeStyle = "#1a6f86";
-  ctx.lineWidth = 5;
-  for (const line of plan.water || []) poly(ctx, view, w, h, line);
-  ctx.strokeStyle = "#00a8c4";
-  ctx.lineWidth = 7;
-  for (const line of plan.coast || []) poly(ctx, view, w, h, line);
+  ctx.lineWidth = 6;
+  for (const line of plan.water || []) strokeChain(ctx, view, w, h, line);
+  ctx.strokeStyle = "#1493b0";
+  ctx.lineWidth = 8;
+  for (const line of plan.coast || []) strokeChain(ctx, view, w, h, line);
   const centers = plan.districts.map((d) => proj(view, d.cx, d.cy, w, h));
   const vals = plan.districts.map((d) => valueOf(d, lens));
   const lo = Math.min(...vals);
   const hi = Math.max(...vals);
   plan.districts.forEach((d, i) => {
-    let gap = Math.min(w, h) * 0.16;
+    let gap = Math.min(w, h) * 0.18;
     centers.forEach((c, j) => {
       if (i === j) return;
       gap = Math.min(gap, Math.hypot(centers[i][0] - c[0], centers[i][1] - c[1]));
     });
-    const radius = Math.max(28, Math.min(78, gap * 0.36));
+    const radius = Math.max(26, Math.min(64, gap * 0.34));
     d._r = radius;
     d._p = centers[i];
-    const t = hi === lo ? 0.5 : (valueOf(d, lens) - lo) / (hi - lo);
+    const t = hi === lo ? 0.55 : (valueOf(d, lens) - lo) / (hi - lo);
     ctx.fillStyle = heatColor(lens, t);
     ctx.beginPath();
     ctx.arc(centers[i][0], centers[i][1], radius, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = d.id === focus ? "#00d4f5" : "rgba(30, 30, 36, 0.35)";
+    ctx.strokeStyle = d.id === focus ? "#00d4f5" : "rgba(30, 30, 36, 0.45)";
     ctx.lineWidth = d.id === focus ? 3 : 1;
     ctx.stroke();
   });
-  ctx.strokeStyle = "#e89a2e";
-  ctx.lineWidth = 4;
-  const roads = (plan.roads || []).map(asRoad);
-  for (const road of roads) poly(ctx, view, w, h, road.pts);
-  const placed = plan.districts.map((d) => ({
-    x: d._p[0] - d._r, y: d._p[1] - d._r, w: d._r * 2, h: d._r * 2,
-  }));
-  ctx.textBaseline = "alphabetic";
+  const roads = (plan.roads || []).map(asRoad).filter((r) => r.pts && r.pts.length > 1);
   for (const road of roads) {
-    if (!road.ref || !road.pts || road.pts.length < 2) continue;
-    const mid = road.pts[Math.floor(road.pts.length / 2)];
-    const [x, y] = proj(view, mid[0] / 1000, mid[1] / 1000, w, h);
-    shield(ctx, road.ref, x, y, placed, w, h);
+    ctx.strokeStyle = road.k === "a" ? "rgba(30, 30, 36, 0.28)" : "rgba(30, 30, 36, 0.45)";
+    ctx.lineWidth = road.k === "a" ? 4 : 9;
+    strokeChain(ctx, view, w, h, road.pts);
+    ctx.strokeStyle = road.k === "a" ? "#6b5a3e" : "#e89a2e";
+    ctx.lineWidth = road.k === "a" ? 2.2 : 4.6;
+    strokeChain(ctx, view, w, h, road.pts);
   }
+  const placed = [];
+  ctx.textBaseline = "alphabetic";
   for (const d of plan.districts) {
     const stat = lens === "av" ? `${d.av.toLocaleString("en-US")} AV/day`
       : lens === "headroom" ? `${d.headroom} MW est.`
         : `${d.cars.toLocaleString("en-US")} cars/day`;
-    const named = placeLabel(ctx, d.name, d._p[0], d._p[1], w, h, placed, "600 15px Palatino, Georgia, serif");
-    if (!named) {
-      ctx.font = "600 12px Palatino, Georgia, serif";
-      const tw = ctx.measureText(d.name).width;
-      const box = { x: d._p[0] - tw / 2, y: d._p[1] + Math.min(18, d._r * 0.45), w: tw, h: 14 };
-      if (box.x > 4 && box.x + box.w < w - 4 && !placed.some((p) => overlaps(p, box))) {
-        placed.push(box);
-        ctx.fillStyle = "#1e1e24";
-        ctx.fillText(d.name, box.x, box.y + 12);
-      }
-    }
-    placeLabel(ctx, stat, d._p[0], d._p[1] + 8, w, h, placed, "12px sans-serif");
+    placeName(ctx, d.name, stat, d._p[0], d._p[1], d._r, w, h, placed);
   }
-  ctx.font = "600 11px sans-serif";
   for (const lot of plan.lots) {
     const [x, y] = proj(view, lot.x, lot.y, w, h);
     ctx.strokeStyle = "#00d4f5";
     ctx.lineWidth = 1.5;
     ctx.setLineDash([5, 4]);
-    ctx.strokeRect(x - 14, y - 10, 28, 20);
+    ctx.strokeRect(x - 12, y - 8, 24, 16);
     ctx.setLineDash([]);
-    placeLabel(ctx, "Open lot", x, y, w, h, placed, "600 11px sans-serif");
+    ctx.font = "700 12px \"Barlow Condensed\", sans-serif";
+    forcedLabel(ctx, "Open lot", x - 24, y + 26, placed);
   }
-  ctx.font = "700 12px sans-serif";
   for (const pin of plan.depots || []) {
     const [x, y] = proj(view, pin.x, pin.y, w, h);
     ctx.fillStyle = "#e63225";
-    ctx.fillRect(x - 8, y - 8, 16, 16);
-    placeLabel(ctx, pin.name === "Downtown" ? "Zaps station" : `Zaps · ${pin.name}`, x, y + 10, w, h, placed, "700 12px sans-serif");
+    ctx.fillRect(x - 7, y - 7, 14, 14);
+    ctx.font = "700 12px \"Barlow Condensed\", sans-serif";
+    forcedLabel(ctx, pin.name === "Downtown" ? "Zaps station" : `Zaps · ${pin.name}`, x + 12, y + 18, placed);
   }
   if (plan.rival) {
     const [x, y] = proj(view, plan.rival.x, plan.rival.y, w, h);
     ctx.fillStyle = plan.rival.color;
-    ctx.fillRect(x - 8, y - 8, 16, 16);
+    ctx.fillRect(x - 7, y - 7, 14, 14);
     ctx.strokeStyle = "#1e1e24";
     ctx.lineWidth = 2;
-    ctx.strokeRect(x - 8, y - 8, 16, 16);
-    placeLabel(ctx, `${plan.rival.name} · locked`, x, y + 10, w, h, placed, "700 12px sans-serif");
+    ctx.strokeRect(x - 7, y - 7, 14, 14);
+    ctx.font = "700 12px \"Barlow Condensed\", sans-serif";
+    forcedLabel(ctx, `${plan.rival.name} · locked`, x + 12, y + 18, placed);
   }
+  const byRef = new Map();
+  for (const road of roads) {
+    if (!road.ref) continue;
+    const len = screenLen(view, road.pts, w, h);
+    if (len < 48) continue;
+    const prev = byRef.get(road.ref);
+    if (!prev || len > prev.len) byRef.set(road.ref, { road, len });
+  }
+  for (const [ref, { road }] of byRef) {
+    const run = subchains(road.pts).sort((a, b) => screenLen(view, b, w, h) - screenLen(view, a, w, h))[0];
+    const samples = [0.5, 0.35, 0.65, 0.22, 0.78, 0.12, 0.88];
+    for (const t of samples) {
+      const i = Math.min(run.length - 1, Math.floor(t * (run.length - 1)));
+      const [x, y] = proj(view, run[i][0] / 1000, run[i][1] / 1000, w, h);
+      if (shieldAt(ctx, ref, x, y - 14, placed, w, h)) break;
+    }
+  }
+  legend(ctx, lens || "demand", w, h);
 }
 
 export function hitDistrict(plan, w, h, px, py, focus) {

@@ -1485,6 +1485,8 @@
       const g = landCanvas.getContext("2d");
       g.setTransform(1, 0, 0, 1, -ORIGIN_X, -ORIGIN_Y);
       g.clearRect(ORIGIN_X, ORIGIN_Y, MAP_W, MAP_H);
+      const ground = window.__ART_SLOTS__?.get?.("yardGround");
+      if (ground) g.drawImage(ground, ORIGIN_X, ORIGIN_Y, MAP_W, MAP_H);
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           const pts = tilePoly(c, r);
@@ -3069,6 +3071,11 @@
     }
     const dc = buildings.filter((b) => b.kind === "dc" && b.faction === FACTION.zaps && b.done).length;
     const wh = buildings.some((b) => b.kind === "warehouse" && b.faction === FACTION.zaps && b.done);
+    const yard = state.yardCity;
+    if (yard && yard.metro) {
+      const here = buildings.filter((b) => b.kind === "dc" && cityOf(b) && cityOf(b).id === yard.id).length;
+      if (here < 3) return "This yard starts with a site HQ and one DC dispenser. Click DC dispenser, then a pad. A power cabinet feeds the row.";
+    }
     if (state.age < 1) {
       if (dc < 4) return `Click DC dispenser in the build bar (${dc}/4), then click a pad. A crew is sent for you.`;
       if (!wh) return "Click Warehouse in the build bar, then click a pad. Fleet needs it.";
@@ -3082,21 +3089,27 @@
     return cities.filter((c) => metroKey(c) === parentId && c.owner === FACTION.zaps);
   }
   function findPad() {
-    for (let r = 8; r < ROWS - 10; r += 3) {
-      for (let c = 8; c < COLS - 10; c += 3) {
-        let blocked = false;
-        for (const city of cities) {
-          if (Math.max(Math.abs(city.col - c), Math.abs(city.row - r)) < 10) { blocked = true; break; }
-        }
-        if (blocked) continue;
-        let busy = false;
-        for (let dr = -3; dr <= 3 && !busy; dr++) {
-          for (let dc = -3; dc <= 3; dc++) {
-            if (!inside(c + dc, r + dr)) { busy = true; break; }
-            if (plotOf[idx(c + dc, r + dr)] >= 0) { busy = true; break; }
+    const bands = [
+      [62, 80, 12, 100],
+      [8, ROWS - 10, 8, COLS - 10],
+    ];
+    for (const [r0, r1, c0, c1] of bands) {
+      for (let r = r0; r < r1; r += 4) {
+        for (let c = c0; c < c1; c += 4) {
+          let blocked = false;
+          for (const city of cities) {
+            if (Math.max(Math.abs(city.col - c), Math.abs(city.row - r)) < 10) { blocked = true; break; }
           }
+          if (blocked) continue;
+          let busy = false;
+          for (let dr = -3; dr <= 3 && !busy; dr++) {
+            for (let dc = -3; dc <= 3; dc++) {
+              if (!inside(c + dc, r + dr)) { busy = true; break; }
+              if (plotOf[idx(c + dc, r + dr)] >= 0) { busy = true; break; }
+            }
+          }
+          if (!busy) return { col: c, row: r };
         }
-        if (!busy) return { col: c, row: r };
       }
     }
     return null;
@@ -3112,6 +3125,28 @@
         if (biome[idx(c, r)] !== WATER) biome[idx(c, r)] = GRAVEL;
       }
     }
+  }
+  function settleYard(city) {
+    const reach = 18;
+    for (let r = city.row - reach; r <= city.row + reach; r++) {
+      for (let c = city.col - reach; c <= city.col + reach; c++) {
+        if (!inside(c, r)) continue;
+        const i = idx(c, r);
+        const owned = plotOf[i];
+        if (owned >= 0 && cities[owned] && cities[owned] !== city) continue;
+        if (biome[i] === WATER || road[i] === 2) continue;
+        const ring = Math.max(Math.abs(c - city.col), Math.abs(r - city.row));
+        if (ring <= 3) continue;
+        if (biome[i] === MOUNTAIN || biome[i] === DESERT) biome[i] = SCRUB;
+        if (ring <= 16 && (c % 5 === 0 || r % 5 === 0)) {
+          biome[i] = ROAD;
+          road[i] = 1;
+        }
+      }
+    }
+    landDirty = true;
+    miniDirty = true;
+    fogDirty = true;
   }
   function saveDepots() {
     try {
@@ -3143,6 +3178,7 @@
       });
       const city = cities[cities.length - 1];
       claimPlot(city);
+      settleYard(city);
       setPlotOwner(city, FACTION.zaps);
       if (!units.some((u) => u.faction === FACTION.zaps && cityOf(u) && cityOf(u).id === city.id)) {
         units.push(makeUnit("crew", FACTION.zaps, city.col + 0.4, city.row + 1.6));
@@ -3181,8 +3217,10 @@
     });
     const city = cities[cities.length - 1];
     claimPlot(city);
+    settleYard(city);
     if (!setPlotOwner(city, FACTION.zaps)) return { ok: false, reason: "Rival stations stay theirs." };
     buildings.push(makeBuilding("hq", city.col - 3, city.row - 3, FACTION.zaps, 1));
+    buildings.push(makeBuilding("dc", city.col + 1, city.row + 1, FACTION.zaps, 1));
     units.push(makeUnit("crew", FACTION.zaps, city.col + 0.4, city.row + 1.6));
     revealDisk(city.col, city.row, 16, 2);
     notify(`Depot founded in ${label}`, "info", city.col, city.row);

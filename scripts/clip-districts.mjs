@@ -177,7 +177,7 @@ function nearby(b) {
 }
 
 function takeLines(file, into, limit) {
-  if (!existsSync(file) || statSync(file).size < 100000) { console.log("skip", file); return; }
+  if (!existsSync(file) || statSync(file).size < 2000) { console.log("skip", file); return; }
   console.log("read", file);
   const json = JSON.parse(readFileSync(file, "utf8"));
   let used = 0;
@@ -186,22 +186,30 @@ function takeLines(file, into, limit) {
     if (!g || g.length < 2) continue;
     const pts = g.map((p) => [p.lon, p.lat]);
     const b = bounds(pts);
-    if (lineLen(pts) < 0.01) continue;
     const kind = into === "roads" && el.tags && el.tags.highway === "motorway" ? "f" : "a";
     const ref = into === "roads" ? routeShield(el.tags) : "";
+    // Numbered routes arrive as short OSM ways. Keep the fragments and stitch
+    // them later. Unnamed streets still need a real run of road.
+    if (lineLen(pts) < (ref ? 0.001 : 0.01)) continue;
     for (const city of nearby(b)) {
       const pieces = quant(pts, city.box).map((q) => dp(q, 8));
+      if (!city._sig) city._sig = new Set();
       for (const q of pieces) {
         let span = 0;
         for (let i = 1; i < q.length; i++) span += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]);
-        if (span < 12) continue;
+        if (span < (ref ? 3 : 12)) continue;
+        const sig = `${ref}|${q.map((p) => p[0] + "," + p[1]).join(";")}`;
+        if (city._sig.has(sig)) continue;
+        city._sig.add(sig);
         city[into].push(into === "roads" ? { k: kind, q, len: span, ref } : { q, len: span });
         used += 1;
       }
       const bag = city[into];
-      if (bag.length > 500) {
-        bag.sort((a, b) => b.len - a.len);
-        bag.length = 280;
+      if (into === "roads" && bag.length > 700) {
+        const keep = bag.filter((item) => item.ref);
+        const rest = bag.filter((item) => !item.ref).sort((a, b) => b.len - a.len).slice(0, 80);
+        bag.length = 0;
+        bag.push(...keep, ...rest);
       }
     }
   }
@@ -296,29 +304,110 @@ function xy(city, lon, lat) {
   ];
 }
 
-function stitchLines(lines) {
-  const left = lines.map((pts) => pts.map((p) => p.slice()));
+function stitchLines(lines, tol = 55) {
+  let chains = lines.map((pts) => pts.map((p) => p.slice()));
+  const cell = 40;
+  let guard = 0;
   let merged = true;
-  while (merged) {
+  while (merged && guard++ < 16) {
     merged = false;
-    outer: for (let i = 0; i < left.length; i++) {
-      for (let j = i + 1; j < left.length; j++) {
-        const a = left[i];
-        const b = left[j];
-        const pairs = [[0, 0], [0, b.length - 1], [a.length - 1, 0], [a.length - 1, b.length - 1]];
-        for (const [ia, ib] of pairs) {
-          if (Math.hypot(a[ia][0] - b[ib][0], a[ia][1] - b[ib][1]) > 28) continue;
-          const aa = ia === 0 ? a.slice().reverse() : a;
-          const bb = ib === b.length - 1 ? b.slice().reverse() : b;
-          left[i] = aa.concat(bb.slice(1));
-          left.splice(j, 1);
-          merged = true;
-          break outer;
+    const buckets = new Map();
+    const put = (p, idx) => {
+      const k = `${Math.round(p[0] / cell)}:${Math.round(p[1] / cell)}`;
+      let arr = buckets.get(k);
+      if (!arr) buckets.set(k, arr = []);
+      arr.push(idx);
+    };
+    for (let i = 0; i < chains.length; i++) {
+      const c = chains[i];
+      put(c[0], i);
+      put(c[c.length - 1], i);
+    }
+    const dead = new Set();
+    for (let i = 0; i < chains.length; i++) {
+      if (dead.has(i)) continue;
+      const a = chains[i];
+      const ends = [[a[0], 0], [a[a.length - 1], 1]];
+      let joined = false;
+      for (const [p, endA] of ends) {
+        const cx = Math.round(p[0] / cell);
+        const cy = Math.round(p[1] / cell);
+        for (let dx = -2; dx <= 2 && !joined; dx++) {
+          for (let dy = -2; dy <= 2 && !joined; dy++) {
+            const arr = buckets.get(`${cx + dx}:${cy + dy}`);
+            if (!arr) continue;
+            for (const j of arr) {
+              if (j <= i || dead.has(j)) continue;
+              const b = chains[j];
+              const pairs = [[endA, 0], [endA, 1]];
+              for (const [ia, ib] of pairs) {
+                const q = ib === 0 ? b[0] : b[b.length - 1];
+                if (Math.hypot(p[0] - q[0], p[1] - q[1]) > tol) continue;
+                const aa = ia === 0 ? a.slice().reverse() : a.slice();
+                const bb = ib === 1 ? b.slice().reverse() : b;
+                chains[i] = aa.concat(bb.slice(1));
+                dead.add(j);
+                joined = true;
+                merged = true;
+                break;
+              }
+              if (joined) break;
+            }
+          }
+        }
+        if (joined) break;
+      }
+    }
+    if (merged) chains = chains.filter((_, i) => !dead.has(i));
+  }
+  return chains;
+}
+function outward(pts, end) {
+  const i0 = end === 0 ? 0 : pts.length - 1;
+  const i1 = end === 0 ? Math.min(pts.length - 1, 2) : Math.max(0, pts.length - 3);
+  const dx = pts[i0][0] - pts[i1][0];
+  const dy = pts[i0][1] - pts[i1][1];
+  const len = Math.hypot(dx, dy) || 1;
+  return [dx / len, dy / len];
+}
+function joinEnds(a, endA, b, endB) {
+  const aa = endA === 0 ? a.slice().reverse() : a.slice();
+  const bb = endB === 1 ? b.slice().reverse() : b.slice();
+  return aa.concat(bb.slice(1));
+}
+function bridgeAligned(chains) {
+  let list = chains.map((pts) => pts.map((p) => p.slice()));
+  for (let guard = 0; guard < 28; guard++) {
+    let best = null;
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i];
+        const b = list[j];
+        for (const endA of [0, 1]) {
+          for (const endB of [0, 1]) {
+            const pa = endA === 0 ? a[0] : a[a.length - 1];
+            const pb = endB === 0 ? b[0] : b[b.length - 1];
+            const gap = Math.hypot(pa[0] - pb[0], pa[1] - pb[1]);
+            if (gap < 6 || gap > 140) continue;
+            const da = outward(a, endA);
+            const db = outward(b, endB);
+            const vx = (pb[0] - pa[0]) / gap;
+            const vy = (pb[1] - pa[1]) / gap;
+            const alignA = da[0] * vx + da[1] * vy;
+            const alignB = -(db[0] * vx + db[1] * vy);
+            if (alignA < 0.8 || alignB < 0.8) continue;
+            const score = alignA + alignB - gap / 280;
+            if (!best || score > best.score) best = { i, j, endA, endB, score };
+          }
         }
       }
     }
+    if (!best) break;
+    const merged = joinEnds(list[best.i], best.endA, list[best.j], best.endB);
+    list = list.filter((_, k) => k !== best.i && k !== best.j);
+    list.push(merged);
   }
-  return left;
+  return list;
 }
 function qlen(pts) {
   let n = 0;
@@ -345,36 +434,61 @@ function routeShield(tags) {
   if ((m = raw.match(/^[A-Z]{2}[\s-]+(\d{1,3})\b/))) return `SR-${m[1]}`;
   return "";
 }
-function smooth(pts) {
-  if (pts.length < 4) return pts;
-  const out = [pts[0]];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i];
-    const b = pts[i + 1];
-    out.push([Math.round((a[0] * 3 + b[0]) / 4), Math.round((a[1] * 3 + b[1]) / 4)]);
-    out.push([Math.round((a[0] + b[0] * 3) / 4), Math.round((a[1] + b[1] * 3) / 4)]);
-  }
-  out.push(pts[pts.length - 1]);
-  return out;
-}
 function stitchRoads(items) {
   const groups = new Map();
   for (const item of items) {
     const key = item.ref || "";
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(item.q);
+    if (!groups.has(key)) groups.set(key, { k: "a", lines: [] });
+    const g = groups.get(key);
+    if (item.k === "f") g.k = "f";
+    g.lines.push(item.q);
   }
   const out = [];
-  for (const [ref, lines] of groups) {
-    const stitched = stitchLines(lines)
-      .map((pts) => ({ pts: smooth(pts), len: qlen(pts) }))
-      .filter((item) => item.len > (ref ? 36 : 110) && item.pts.length >= 2)
-      .sort((a, b) => b.len - a.len)
-      .slice(0, ref ? 2 : 3);
-    for (const item of stitched) out.push({ ref, pts: item.pts });
+  for (const [ref, group] of groups) {
+    let chains = stitchLines(group.lines, ref ? 18 : 36);
+    if (ref) chains = bridgeAligned(chains);
+    const ranked = chains
+      .map((pts) => {
+        const simple = dp(pts, 7);
+        const use = simple.length >= 2 ? simple : pts;
+        return { pts: use, len: qlen(use) };
+      })
+      .filter((item) => item.len > (ref ? 28 : 120) && item.pts.length >= 2)
+      .sort((a, b) => b.len - a.len);
+    const boxes = [];
+    const keep = [];
+    const boxOf = (pts) => {
+      let minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+      for (const p of pts) {
+        if (p[0] < minx) minx = p[0];
+        if (p[1] < miny) miny = p[1];
+        if (p[0] > maxx) maxx = p[0];
+        if (p[1] > maxy) maxy = p[1];
+      }
+      return { minx, miny, maxx, maxy };
+    };
+    const sameCorridor = (a, b) => {
+      const x = Math.max(0, Math.min(a.maxx, b.maxx) - Math.max(a.minx, b.minx));
+      const y = Math.max(0, Math.min(a.maxy, b.maxy) - Math.max(a.miny, b.miny));
+      const inter = x * y;
+      const area = (box) => Math.max(1, (box.maxx - box.minx) * (box.maxy - box.miny));
+      return inter / Math.min(area(a), area(b)) > 0.62;
+    };
+    for (const item of ranked) {
+      if (keep.length >= (ref ? 3 : 2)) break;
+      if (ref && item.len < 70 && keep.length) continue;
+      const box = boxOf(item.pts);
+      if (boxes.some((have) => sameCorridor(have, box))) continue;
+      boxes.push(box);
+      keep.push(item);
+    }
+    for (const item of keep) out.push({ ref, k: group.k, pts: item.pts });
   }
-  out.sort((a, b) => qlen(b.pts) - qlen(a.pts));
-  return out.slice(0, 16);
+  const major = (ref) => /^(I-|US-|Loop )/.test(ref);
+  out.sort((a, b) => (major(b.ref) - major(a.ref)) || (qlen(b.pts) - qlen(a.pts)));
+  const named = out.filter((r) => r.ref);
+  const plain = out.filter((r) => !r.ref).slice(0, 4);
+  return [...named, ...plain].slice(0, 24);
 }
 function stitchPlain(items, limit) {
   return emit(items.map((item) => item.q || item), limit);
