@@ -64,7 +64,9 @@
       </header>
       <nav id="adv-tabs" class="adv-tabs">
         <button type="button" data-tab="network" class="on">Network</button>
-        <button type="button" data-tab="freight">Freight</button>
+        <button type="button" data-tab="energy">Energy</button>
+        <button type="button" data-tab="fleet">Fleet</button>
+        <button type="button" data-tab="finance">Finance</button>
         <button type="button" data-tab="rivals">Rivals</button>
       </nav>
       <div id="adv-body"></div>
@@ -75,10 +77,11 @@
       <h2 id="sheet-name"></h2>
       <p id="sheet-meta"></p>
       <div id="sheet-yields"></div>
+      <p id="sheet-demand"></p>
       <p id="sheet-role"></p>
       <p id="sheet-kits"></p>
       <div class="sheet-actions">
-        <button id="sheet-enter" type="button">Enter yard</button>
+        <button id="sheet-enter" type="button">Open yard</button>
         <button id="sheet-found" type="button">Found station</button>
       </div>
     </aside>
@@ -114,6 +117,12 @@
         </div>
       </header>
 
+      <aside id="city-demand" class="panel" aria-label="City view">
+        <b id="cv-name">Phoenix</b>
+        <p id="cv-line"></p>
+        <p id="cv-built"></p>
+        <button id="cv-back" type="button">Back to map</button>
+      </aside>
       <div class="age-cluster panel" id="age-plate">
         <div class="emblem" id="age-emblem">I</div>
         <div class="age-copy">

@@ -13,7 +13,8 @@ import { createModel } from "../vendor/usaciv/js/ext/layers/model.js";
 import { makeLayers } from "../vendor/usaciv/js/ext/layers/layers.js";
 import { tips } from "../vendor/usaciv/js/ext/layers/tips.js";
 import { createEmpireLayer, empireSites } from "./sites.js";
-import { CHARGE_YIELDS, stampCharge } from "./charge.js";
+import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js";
+import { buildNetworkLenses } from "./network-lenses.js";
 
 const TOP = 40;
 const $ = (id) => document.getElementById(id);
@@ -32,6 +33,8 @@ function main(bundle) {
   const { world, cities, nation, lenses, empire: pack, infrastructure, trade } = bundle;
   const lensFile = lenses && Array.isArray(lenses.lenses) ? lenses : { groups: [], lenses: [] };
   const w = prepareWorld(world, cities, {});
+  lensFile.groups = [...(lensFile.groups || []), { id: "network", name: "Charging" }];
+  lensFile.lenses = [...buildNetworkLenses(w, cities), ...(lensFile.lenses || [])];
   const state = {
     cities,
     nation,
@@ -308,6 +311,35 @@ function main(bundle) {
     scheduleHash();
   }
 
+  function paintCityDemand(city) {
+    if (!city) return;
+    const f = city.forecast || forecast(city);
+    const site = siteOf(city);
+    const kits = site && empire()?.kits ? empire().kits(site.id) : {};
+    const line = `${compact(f.cars)} cars/day · ${compact(f.av)} AV sessions/day · ${f.mw} MW of charger load`;
+    const built = `On the pad: ${kits.dc || 0} DC dispensers · ${kits.bess || 0} ESS · ${kits.lounge || 0} lounge · ${kits.market || 0} market`;
+    if ($("cv-name")) {
+      $("cv-name").textContent = city.name;
+      $("cv-line").textContent = line;
+      $("cv-built").textContent = site?.owner === 1 ? built : (site?.owner > 1 ? `${site.factionName} holds this depot. It cannot be taken.` : "No Zaps station yet. Found one, then open the yard.");
+    }
+    const demand = $("sheet-demand");
+    if (demand) demand.textContent = line;
+  }
+
+  function openCityView(city) {
+    if (!city) return;
+    selectCity(city, { fly: false });
+    paintCityDemand(city);
+    const site = siteOf(city);
+    if (site?.owner === 1) {
+      empire()?.enterYard(site.id);
+      return;
+    }
+    if (city.cell != null) flyTo(w.grid.cx(city.cell), w.grid.cy(city.cell), Math.max(cam.scale, 1.05));
+    renderSheet(city);
+  }
+
   function selectCity(city, { fly = true } = {}) {
     state.selectedCity = city;
     state.selectedState = null;
@@ -378,6 +410,31 @@ function main(bundle) {
     const e = empire();
     const bag = e?.resources?.() || {};
     const sites = empireSites(empire, pack);
+    const rec = (act, id, label) => `<button type="button" class="adv-rec" data-act="${esc(act)}" data-id="${esc(id)}">${esc(label)}</button>`;
+    if (advisor.tab === "energy") {
+      const ess = sites.reduce((n, s) => n + (s.owner === 1 ? (s.kits.bess || 0) : 0), 0);
+      const dc = sites.reduce((n, s) => n + (s.owner === 1 ? (s.kits.dc || 0) : 0), 0);
+      return `<p>Grid ${bag.grid ?? 0}/${bag.gridCap ?? 0} MW in use. ${dc} DC dispensers and ${ess} ESS on Zaps pads.</p>
+        <p>Headroom is the spare megawatts after passenger and robotaxi load.</p>
+        ${rec("lens", "headroom", "Show grid headroom")}
+        ${rec("yard", "phoenix", "Open the Phoenix yard and add ESS")}`;
+    }
+    if (advisor.tab === "fleet") {
+      const hubs = [...cities].map((c) => ({ c, av: (c.forecast || forecast(c)).av }))
+        .sort((a, b) => b.av - a.av).slice(0, 5);
+      const rows = hubs.map(({ c, av }) => `<li><b>${esc(c.name)}</b><span>${esc(compact(av))} AV/day</span></li>`).join("");
+      return `<p>Robotaxi sessions pile up in a few dense metros. Partnerships follow that heat.</p>
+        <ul class="adv-list">${rows}</ul>
+        ${rec("lens", "av", "Show AV density")}
+        ${rec("city", "41860", "Open the San Francisco city view")}
+        ${rec("city", "31080", "Open Los Angeles — a rival depot, not for sale")}`;
+    }
+    if (advisor.tab === "finance") {
+      return `<p>Capital ${esc("$" + compact(bag.capital || 0))}. Passenger sessions are the fare. AV sessions pay more per visit.</p>
+        <p>${esc(bag.age || "Pilot age")}${e?.ageGate?.() ? ` · ${esc(e.ageGate())}` : ""}</p>
+        ${rec("lens", "demand", "Show charging demand")}
+        ${rec("yard", "phoenix", "Open Phoenix and use the build bar")}`;
+    }
     if (advisor.tab === "freight") {
       const routes = (trade.routes || []).slice().sort((a, b) => a.rank - b.rank).slice(0, 8);
       const zone = new Map((trade.zones || []).map((z) => [z.id, z.short || z.name]));
@@ -530,7 +587,7 @@ function main(bundle) {
       ? `${esc(city.yieldText.cars)} cars/day · ${esc(city.yieldText.av)} AV sessions · ${esc(city.yieldText.chargers)} DC fast · ${esc(city.yieldText.mw)} MW · ${esc(city.yieldText.revenue)}/day`
       : esc(popShort(city.population));
     const bits = [`<b>${esc(city.name)}</b> <span class="muted">· ${line}</span>`];
-    if (site?.owner === 1) bits.push(`<b style="color:#E63225">Zaps depot</b> · double-click the yard`);
+    if (site?.owner === 1) bits.push(`<b style="color:#E63225">Zaps depot</b> · click for the city view`);
     else if (site?.owner > 1) bits.push(`<b style="color:${esc(site.color)}">${esc(site.factionName)}</b> · rival depot, no takeover`);
     else if (site?.role === "open") bits.push(`<span class="muted">Open corridor</span>`);
     else bits.push(`<span class="muted">Click to inspect</span>`);
@@ -615,12 +672,12 @@ function main(bundle) {
     const dbl = !!(city && lastClick.city === city.id && now - lastClick.t < 360);
     lastClick = { t: now, city: city ? city.id : null };
     if (city) {
-      selectCity(city, { fly: !dbl });
-      if (dbl) enterSelected();
+      if (dbl && siteOf(city)?.owner === 1) enterSelected();
+      else openCityView(city);
       } else {
         const cell = w.grid.cellAt(...cam.toWorld(e.clientX, e.clientY));
         const at = cell >= 0 ? w.cityByCell.get(cell) : null;
-        if (at) selectCity(at, { fly: true });
+        if (at) openCityView(at);
         else if (cell >= 0 && w.raw.owner[cell] >= 0) selectState(w.raw.owner[cell]);
         else clearSelection();
       }
@@ -683,6 +740,23 @@ function main(bundle) {
       advisor.tab = b.dataset.tab;
       renderAdvisor();
     };
+    $("adv-body").onclick = (e) => {
+      const b = e.target.closest("[data-act]");
+      if (!b) return;
+      if (b.dataset.act === "lens") {
+        const lens = lensById.get(b.dataset.id);
+        if (lens) setLens(lens);
+        return;
+      }
+      const site = pack.sites.find((s) => s.id === b.dataset.id);
+      const city = b.dataset.act === "yard"
+        ? cities.find((c) => c.id === site?.city)
+        : cities.find((c) => c.id === b.dataset.id);
+      if (!city) return;
+      closeAdvisor();
+      openCityView(city);
+    };
+    $("cv-back")?.addEventListener("click", () => empire()?.leaveYard());
     $("sheet-close").onclick = () => clearSelection();
     $("sheet-enter").onclick = () => enterSelected();
     $("sheet-found").onclick = () => foundSelected();
@@ -756,6 +830,7 @@ function main(bundle) {
     });
     window.addEventListener("empire-view", () => {
       paintYields();
+      if (document.body.classList.contains("view-yard")) paintYardCity();
       if (document.body.classList.contains("view-map")) {
         if (cam.scale > 1.15) { cam.stop(); cam.scale = 1.02; cam.clamp(); }
         resize();
@@ -764,7 +839,13 @@ function main(bundle) {
       scheduleHash();
       requestDraw();
     });
+    const paintYardCity = () => {
+      const yard = pack.sites.find((s) => s.id === empire()?.yardId?.());
+      const city = yard && cities.find((c) => c.id === yard.city);
+      if (city) paintCityDemand(city);
+    };
     setInterval(() => {
+      if (document.body.classList.contains("view-yard")) paintYardCity();
       if (!document.body.classList.contains("view-map")) return;
       paintYields();
       if (!$("advisors").hidden) renderAdvisor();
@@ -791,6 +872,9 @@ function main(bundle) {
   bind();
   applyLens(w, null, null);
   dock.render(null, null);
+  dock.remember("headroom");
+  dock.remember("av");
+  dock.remember("demand");
   resize();
   applyHash(true);
   const wantYard = () => {

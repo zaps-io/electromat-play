@@ -14,6 +14,8 @@ export const CHARGE_YIELDS = [
 const AV_HEAVY = new Set(["San Francisco", "Los Angeles", "Phoenix", "Austin", "Miami", "San Jose"]);
 const AV_MID = new Set(["Seattle", "Las Vegas", "Atlanta", "Dallas", "New York", "Boston", "Washington", "San Diego"]);
 
+export function forecast(city) { return demandOf(city); }
+
 function demandOf(city) {
   const pop = city.population || 100000;
   const jobs = city.jobs || {};
@@ -71,6 +73,7 @@ export function stampCharge(cities, sites, bag) {
       stats.mw = Math.round(stats.chargers * 0.15 * 10) / 10;
       stats.revenue = Math.round(stats.cars * 9 + stats.av * 16);
     }
+    if (!city.forecast) city.forecast = demandOf(city);
     const stamp = `${stats.cars}|${stats.av}|${stats.chargers}|${stats.mw}|${stats.revenue}`;
     if (city.yieldStamp === stamp) continue;
     city.yieldStamp = stamp;
