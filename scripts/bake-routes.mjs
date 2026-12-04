@@ -233,15 +233,15 @@ const METROS = [
     box: [-112.58, 33.16, -111.52, 33.82],
     grid: [-112.074, 33.448],
     areas: [
-      ["downtown", "Downtown", -112.074, 33.448],
-      ["glendale", "Glendale", -112.186, 33.538],
-      ["peoria", "Peoria", -112.237, 33.580],
-      ["scottsdale", "Scottsdale", -111.926, 33.494],
-      ["tempe", "Tempe", -111.940, 33.425],
-      ["mesa", "Mesa", -111.831, 33.415],
-      ["chandler", "Chandler", -111.841, 33.306],
-      ["avondale", "Avondale", -112.350, 33.436],
-      ["sky-harbor", "Sky Harbor area", -112.012, 33.434],
+      ["downtown", "Downtown", -112.074, 33.448, 0],
+      ["glendale", "Glendale", -112.186, 33.538, 1],
+      ["peoria", "Peoria", -112.237, 33.580, 7],
+      ["scottsdale", "Scottsdale", -111.926, 33.494, 3],
+      ["tempe", "Tempe", -111.940, 33.425, 2],
+      ["mesa", "Mesa", -111.831, 33.415, 5],
+      ["chandler", "Chandler", -111.841, 33.306, 4],
+      ["avondale", "Avondale", -112.350, 33.436, 6],
+      ["sky-harbor", "Sky Harbor area", -112.012, 33.434, 8],
     ],
   },
   {
@@ -303,9 +303,10 @@ function build(metro) {
   });
   const water = emitWater(waterSrc.rivers);
   const coast = emitWater(waterSrc.coasts);
-  const areas = metro.areas.map(([id, n, lon, lat]) => {
+  const areas = metro.areas.map(([id, n, lon, lat, key], i) => {
     const [x, y] = toM(lon, lat);
-    return { id, n, x: Math.round(x), y: Math.round(y) };
+    // k is the stable key for cars/day weights. Never derive it from list position.
+    return { id, n, x: Math.round(x), y: Math.round(y), k: key ?? i };
   });
   const [glon, glat] = metro.grid;
   const [gx, gy] = toM(glon, glat);

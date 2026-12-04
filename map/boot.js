@@ -1107,6 +1107,7 @@ function main(bundle) {
       if (city) selectCity(city, { fly: false });
     },
     enterSelected,
+    openCity: (id, focus) => { const city = cities.find((c) => c.id === id); if (city) openCityView(city, focus || ""); return !!city; },
     repaintDistrict: () => { if (district.city && district.plan && !$("district-view").hidden) paintDistrict(); },
     scale: () => cam.scale,
   };

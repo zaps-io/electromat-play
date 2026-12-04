@@ -31,13 +31,16 @@ export function cityPlan(city, site, layout, extras = []) {
     { id: "west-side", n: "West Side", x: 280, y: 480 },
     { id: "riverside", n: "Riverside", x: 700, y: 620 },
   ];
-  const weights = areas.map((_, i) => 0.55 + unit(seed + i * 17) * 0.9);
+  // Weights and headroom are keyed by each area's stable key (area.k), never by array order,
+  // so a re-bake that reorders the areas cannot shuffle cars/day between districts.
+  const keyOf = (area, i) => (Number.isFinite(area.k) ? area.k : i);
+  const weights = areas.map((area, i) => 0.55 + unit(seed + keyOf(area, i) * 17) * 0.9);
   const sum = weights.reduce((a, b) => a + b, 0);
   const districts = areas.map((area, i) => {
     const share = weights[i] / sum;
     const nx = merc ? area.x : area.x / 1000;
     const ny = merc ? area.y : area.y / 1000;
-    const raw = 1.1 + unit(seed + i * 3) * 3.6 - Math.min(2.8, f.mw * share * 0.05);
+    const raw = 1.1 + unit(seed + keyOf(area, i) * 3) * 3.6 - Math.min(2.8, f.mw * share * 0.05);
     return {
       id: area.id || slug(area.n),
       name: area.n,
@@ -272,41 +275,75 @@ function ink(ctx, text, x, y) {
   ctx.fillText(text, x, y);
 }
 
+function segDist(px, py, a, b) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len2 = dx * dx + dy * dy;
+  const t = len2 ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / len2)) : 0;
+  return Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy));
+}
+
+function areaOverlap(a, b) {
+  const x = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const y = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return x > 0 && y > 0 ? x * y : 0;
+}
+
+// Collision-aware district label. Tries eight sides at the circle edge, then two outer rings
+// with a leader line, shrinking the font and finally dropping the stat line. If nothing is
+// clear it takes the spot with the least overlap instead of stacking on top of a neighbour.
 function placeName(ctx, name, stat, cx, cy, radius, w, h, placed) {
   const dirs = [[1, -1], [1, 0.2], [1, 1], [-1, -1], [-1, 0.2], [-1, 1], [0, -1], [0, 1.15]];
-  for (const size of [14, 12, 11]) {
+  const rings = [0, 26, 52];
+  const tries = [[14, true], [12, true], [11, true], [11, false]];
+  let best = null;
+  for (const [size, withStat] of tries) {
     ctx.font = `600 ${size}px Palatino, Georgia, serif`;
     const nw = ctx.measureText(name).width;
     ctx.font = "12px \"Barlow Condensed\", sans-serif";
-    const sw = ctx.measureText(stat).width;
+    const sw = withStat ? ctx.measureText(stat).width : 0;
     const bw = Math.max(nw, sw) + 4;
-    const bh = size + 16;
-    for (const [sx, sy] of dirs) {
-      const x = sx === 0 ? cx - bw / 2 : sx > 0 ? cx + radius + 6 : cx - radius - 6 - bw;
-      const y = cy + sy * (radius * 0.72 + 8) - bh / 2;
-      const box = { x, y, w: bw, h: bh };
-      if (box.x < 2 || box.y < 2 || box.x + box.w > w - 2 || box.y + box.h > h - 2) continue;
-      if (placed.some((p) => overlaps(p, box))) continue;
-      placed.push(box);
-      if (Math.hypot(x + bw / 2 - cx, y + bh / 2 - cy) > radius + 10) {
-        ctx.strokeStyle = "rgba(30, 30, 36, 0.55)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(x + bw / 2, y + 4);
-        ctx.stroke();
+    const bh = withStat ? size + 16 : size + 4;
+    for (const ring of rings) {
+      for (const [sx, sy] of dirs) {
+        const rr = radius + ring;
+        const x = sx === 0 ? cx - bw / 2 : sx > 0 ? cx + rr + 6 : cx - rr - 6 - bw;
+        const y = cy + sy * (rr * 0.72 + 8) - bh / 2;
+        const box = { x, y, w: bw, h: bh };
+        if (box.x < 2 || box.y < 2 || box.x + box.w > w - 2 || box.y + box.h > h - 2) continue;
+        let cost = 0;
+        for (const p of placed) cost += areaOverlap(p, box);
+        if (cost === 0) return commit(ctx, name, stat, withStat, size, box, cx, cy, radius, placed);
+        const score = cost + ring * 0.5 + (withStat ? 0 : 40);
+        if (!best || score < best.score) best = { score, size, withStat, box };
       }
-      ctx.font = `600 ${size}px Palatino, Georgia, serif`;
-      ink(ctx, name, x, y + size);
-      ctx.font = "12px \"Barlow Condensed\", sans-serif";
-      ink(ctx, stat, x, y + size + 13);
-      return;
     }
   }
+  if (best) return commit(ctx, name, stat, best.withStat, best.size, best.box, cx, cy, radius, placed);
   ctx.font = "600 11px Palatino, Georgia, serif";
   ink(ctx, name, cx - ctx.measureText(name).width / 2, cy + 3);
-  ctx.font = "11px \"Barlow Condensed\", sans-serif";
-  ink(ctx, stat, cx - ctx.measureText(stat).width / 2, cy + 16);
+}
+
+function commit(ctx, name, stat, withStat, size, box, cx, cy, radius, placed) {
+  placed.push(box);
+  const { x, y } = box;
+  if (Math.hypot(x + box.w / 2 - cx, y + box.h / 2 - cy) > radius + 10) {
+    // Leader from the district centre to the nearest edge of the label.
+    const ex = Math.max(x, Math.min(cx, x + box.w));
+    const ey = Math.max(y, Math.min(cy, y + box.h));
+    ctx.strokeStyle = "rgba(30, 30, 36, 0.6)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+  }
+  ctx.font = `600 ${size}px Palatino, Georgia, serif`;
+  ink(ctx, name, x, y + size);
+  if (withStat) {
+    ctx.font = "12px \"Barlow Condensed\", sans-serif";
+    ink(ctx, stat, x, y + size + 13);
+  }
 }
 
 function subchains(pts, jump = 150) {
@@ -492,12 +529,26 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
   if (!view.mercator) hills(ctx, w, h, plan.hills);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
+  // Real geography is baked for one frame. Anything outside it (coast scraps, road tails)
+  // is cut at the frame edge instead of floating in the margin.
+  const clipToFrame = () => {
+    if (!view.mercator) return;
+    const a = locate(view, 0, view.fh, w, h);
+    const b = locate(view, view.fw, 0, w, h);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+    ctx.clip();
+  };
+  const unclip = () => { if (view.mercator) ctx.restore(); };
+  clipToFrame();
   ctx.strokeStyle = "#1a6f86";
   ctx.lineWidth = 6;
   for (const line of plan.water || []) strokeChain(ctx, view, w, h, line);
   ctx.strokeStyle = "#1493b0";
   ctx.lineWidth = 8;
   for (const line of plan.coast || []) strokeChain(ctx, view, w, h, line);
+  unclip();
   const centers = plan.districts.map((d) => locate(view, d.cx, d.cy, w, h));
   const vals = plan.districts.map((d) => valueOf(d, lens));
   const lo = Math.min(...vals);
@@ -521,6 +572,7 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
     ctx.stroke();
   });
   const roads = (plan.roads || []).map(asRoad).filter((r) => r.pts && r.pts.length > 1);
+  clipToFrame();
   for (const road of roads) {
     ctx.strokeStyle = road.k === "a" ? "rgba(30, 30, 36, 0.28)" : "rgba(30, 30, 36, 0.45)";
     ctx.lineWidth = road.k === "a" ? 4 : 9;
@@ -529,14 +581,11 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
     ctx.lineWidth = road.k === "a" ? 2.2 : 4.6;
     strokeChain(ctx, view, w, h, road.pts);
   }
+  unclip();
   const placed = [];
   ctx.textBaseline = "alphabetic";
-  for (const d of plan.districts) {
-    const stat = lens === "av" ? `${d.av.toLocaleString("en-US")} AV/day`
-      : lens === "headroom" ? `${d.headroom} MW est.`
-        : `${d.cars.toLocaleString("en-US")} cars/day`;
-    placeName(ctx, d.name, stat, d._p[0], d._p[1], d._r, w, h, placed);
-  }
+  // 1. Markers first, so district names are placed around them and never under them.
+  const markers = [];
   for (const lot of plan.lots) {
     const [x, y] = locate(view, lot.x, lot.y, w, h);
     ctx.strokeStyle = "#00d4f5";
@@ -544,15 +593,15 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
     ctx.setLineDash([5, 4]);
     ctx.strokeRect(x - 12, y - 8, 24, 16);
     ctx.setLineDash([]);
-    ctx.font = "700 12px \"Barlow Condensed\", sans-serif";
-    forcedLabel(ctx, "Open lot", x - 24, y + 26, placed);
+    placed.push({ x: x - 13, y: y - 9, w: 26, h: 18 });
+    markers.push({ text: "Open lot", x, y, r: 12 });
   }
   for (const pin of plan.depots || []) {
     const [x, y] = locate(view, pin.x, pin.y, w, h);
     ctx.fillStyle = "#e63225";
     ctx.fillRect(x - 7, y - 7, 14, 14);
-    ctx.font = "700 12px \"Barlow Condensed\", sans-serif";
-    forcedLabel(ctx, pin.name === "Downtown" ? "Zaps station" : `Zaps · ${pin.name}`, x + 12, y + 18, placed);
+    placed.push({ x: x - 8, y: y - 8, w: 16, h: 16 });
+    markers.push({ text: pin.name === "Downtown" ? "Zaps station" : `Zaps · ${pin.name}`, x, y, r: 9 });
   }
   if (plan.rival) {
     const [x, y] = locate(view, plan.rival.x, plan.rival.y, w, h);
@@ -561,31 +610,84 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
     ctx.strokeStyle = "#1e1e24";
     ctx.lineWidth = 2;
     ctx.strokeRect(x - 7, y - 7, 14, 14);
-    ctx.font = "700 12px \"Barlow Condensed\", sans-serif";
-    forcedLabel(ctx, `${plan.rival.name} · locked`, x + 12, y + 18, placed);
+    placed.push({ x: x - 8, y: y - 8, w: 16, h: 16 });
+    markers.push({ text: `${plan.rival.name} · locked`, x, y, r: 9 });
   }
-  const byRef = new Map();
-  for (const road of roads) {
-    if (!road.ref) continue;
-    const len = screenLen(view, road.pts, w, h);
-    if (len < 48) continue;
-    const prev = byRef.get(road.ref);
-    if (!prev || len > prev.len) byRef.set(road.ref, { road, len });
+  // 2. District names, most important first (Zaps depots, then the biggest demand).
+  const order = plan.districts.map((d, i) => i).sort((a, b) => {
+    const da = plan.depots?.some((p) => p.district === plan.districts[a].id) ? 1 : 0;
+    const db = plan.depots?.some((p) => p.district === plan.districts[b].id) ? 1 : 0;
+    return db - da || valueOf(plan.districts[b], lens) - valueOf(plan.districts[a], lens);
+  });
+  for (const i of order) {
+    const d = plan.districts[i];
+    const stat = lens === "av" ? `${d.av.toLocaleString("en-US")} AV/day`
+      : lens === "headroom" ? `${d.headroom} MW est.`
+        : `${d.cars.toLocaleString("en-US")} cars/day`;
+    placeName(ctx, d.name, stat, d._p[0], d._p[1], d._r, w, h, placed);
   }
-  for (const [ref, { road }] of byRef) {
-    const run = subchains(road.pts, view.mercator ? 80000 : 150)
-      .sort((a, b) => screenLen(view, b, w, h) - screenLen(view, a, w, h))[0];
-    const candidates = [];
-    const step = Math.max(1, Math.floor(run.length / 28));
-    for (let i = 0; i < run.length; i += step) {
-      const [x, y] = ptLoc(view, run[i], w, h);
-      if (x < 10 || y < 10 || x > w - 10 || y > h - 10) continue;
-      if (centers.some((c, k) => Math.hypot(x - c[0], y - c[1]) < plan.districts[k]._r + 26)) continue;
-      candidates.push({ x, y, d: Math.hypot(x - w / 2, y - h / 2) });
+  // 3. Marker captions: below, above, right, left of the marker, whichever is clear.
+  ctx.font = "700 12px \"Barlow Condensed\", sans-serif";
+  for (const m of markers) {
+    const tw = ctx.measureText(m.text).width + 4;
+    const spots = [
+      [m.x - tw / 2, m.y + m.r + 14], [m.x - tw / 2, m.y - m.r - 4],
+      [m.x + m.r + 4, m.y + 4], [m.x - m.r - 4 - tw, m.y + 4],
+      [m.x - tw / 2, m.y + m.r + 28], [m.x + m.r + 4, m.y + 20],
+    ];
+    let pick = null;
+    for (const [x, y] of spots) {
+      const box = { x, y: y - 12, w: tw, h: 16 };
+      if (box.x < 2 || box.y < 2 || box.x + box.w > w - 2 || box.y + box.h > h - 2) continue;
+      const cost = placed.reduce((sum, p) => sum + areaOverlap(p, box), 0);
+      if (!pick || cost < pick.cost) pick = { cost, x, y, box };
+      if (cost === 0) break;
     }
-    candidates.sort((a, b) => a.d - b.d);
-    for (const spot of candidates) {
-      if (shieldAt(ctx, ref, spot.x, spot.y - 14, placed, w, h)) break;
+    if (!pick) pick = { x: m.x - tw / 2, y: m.y + m.r + 14, box: { x: m.x - tw / 2, y: m.y + m.r + 2, w: tw, h: 16 } };
+    placed.push(pick.box);
+    ink(ctx, m.text, pick.x, pick.y);
+  }
+  // 4. Route shields sit on their own route, away from every other route and from labels.
+  const runsOf = (road) => subchains(road.pts, view.mercator ? 80000 : 150).map((run) => run.map((pt) => ptLoc(view, pt, w, h)));
+  const screenRoads = roads.filter((r) => r.ref).map((road) => ({ ref: road.ref, runs: runsOf(road) }));
+  const sepFrom = (x, y, ref) => {
+    let best = 1e9;
+    for (const sr of screenRoads) {
+      if (sr.ref === ref) continue;
+      for (const run of sr.runs) {
+        for (let i = 1; i < run.length; i++) best = Math.min(best, segDist(x, y, run[i - 1], run[i]));
+      }
+    }
+    return best;
+  };
+  const byRef = new Map();
+  for (const sr of screenRoads) {
+    for (const run of sr.runs) {
+      let len = 0;
+      for (let i = 1; i < run.length; i++) len += Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]);
+      const prev = byRef.get(sr.ref);
+      if (len >= 48 && (!prev || len > prev.len)) byRef.set(sr.ref, { run, len });
+    }
+  }
+  for (const [ref, { run }] of byRef) {
+    const spots = [];
+    for (let i = 1; i < run.length; i++) {
+      const [ax, ay] = run[i - 1];
+      const [bx, by] = run[i];
+      const seg = Math.hypot(bx - ax, by - ay);
+      const n = Math.max(1, Math.floor(seg / 14));
+      for (let k = 0; k < n; k++) {
+        const x = ax + ((bx - ax) * k) / n;
+        const y = ay + ((by - ay) * k) / n;
+        if (x < 24 || y < 14 || x > w - 24 || y > h - 14) continue;
+        if (centers.some((c, j) => Math.hypot(x - c[0], y - c[1]) < plan.districts[j]._r + 8)) continue;
+        spots.push({ x, y, sep: sepFrom(x, y, ref), d: Math.hypot(x - w / 2, y - h / 2) });
+      }
+    }
+    // Clear of other routes first (at least 22px), then closest to the middle of the map.
+    spots.sort((a, b) => (Math.min(b.sep, 22) - Math.min(a.sep, 22)) || (a.d - b.d));
+    for (const spot of spots) {
+      if (shieldAt(ctx, ref, spot.x, spot.y, placed, w, h)) break;
     }
   }
   if (opts.ticks && view.mercator) drawTicks(ctx, view, w, h);
