@@ -2334,7 +2334,7 @@
     el.hidden = false;
     el.textContent = text;
     el.classList.toggle("hold", state.holdBanner);
-    if (!state.holdBanner) setTimeout(() => { if (!state.holdBanner) el.hidden = true; }, 2800);
+    if (!state.holdBanner) setTimeout(() => { if (!state.holdBanner) el.hidden = true; }, 1600);
   }
 
   function focusCity() {
@@ -2444,7 +2444,7 @@
     }
     $("age-name").textContent = AGES[state.age].name;
     $("age-emblem").textContent = AGES[state.age].numeral;
-    const city = focusCity();
+    const city = state.view === "yard" && state.yardCity ? state.yardCity : focusCity();
     $("city-name").textContent = city ? city.name : "West";
     $("share").textContent = `${sharePct()}%`;
     const gate = ageGate();

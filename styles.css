@@ -143,6 +143,28 @@ body.view-yard .panel {
   pointer-events: none;
 }
 
+body.view-yard .chips {
+  width: calc(50% - 86px);
+  max-width: calc(50% - 86px);
+}
+body.view-yard .chip {
+  width: auto;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 148px;
+  padding: 0 6px;
+}
+body.view-yard .chip b { font-size: 13px; }
+body.view-yard .clock-block {
+  width: calc(50% - 86px);
+  justify-content: flex-end;
+}
+body.view-yard .wordmark {
+  height: 26px;
+  top: 7px;
+  z-index: 7;
+}
+
 .age-cluster {
   position: fixed;
   top: 44px;
@@ -469,18 +491,22 @@ body.view-yard .panel {
 
 .age-banner {
   position: fixed;
-  top: 28%;
+  top: auto;
+  bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 7;
   margin: 0;
   font-family: Cinzel, serif;
-  font-size: 64px;
-  letter-spacing: 0.12em;
+  font-size: 18px;
+  letter-spacing: 0.14em;
   color: var(--cream);
-  text-shadow: 0 4px 0 var(--red), 0 0 24px rgba(20, 16, 12, 0.8);
+  background: rgba(30, 30, 36, 0.88);
+  border: 1px solid var(--amber);
+  padding: 4px 12px;
+  text-shadow: none;
   pointer-events: none;
-  animation: banner-in 2.8s ease forwards;
+  animation: banner-in 1.8s ease forwards;
 }
 
 .age-banner[hidden] { display: none; }
@@ -608,7 +634,7 @@ body.view-map .minimap-toggle { z-index: 12; }
 }
 #city-demand {
   position: fixed;
-  top: 128px;
+  top: 140px;
   left: 50%;
   transform: translateX(-50%);
   width: min(760px, 72vw);
@@ -617,7 +643,64 @@ body.view-map .minimap-toggle { z-index: 12; }
 }
 #city-demand b { font-family: "Palatino Linotype", Palatino, Georgia, serif; color: #ecd08e; font-size: 18px; }
 #city-demand p { margin: 3px 0; font-size: 13px; }
-#cv-back { margin-top: 6px; }
+#cv-back, #district-close, #district-yard {
+  margin-top: 6px;
+  background: #1e1e24;
+  color: #f5f0e8;
+  border: 1px solid #00d4f5;
+  border-radius: 4px;
+  padding: 5px 12px;
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+#cv-back:hover, #district-close:hover, #district-yard:hover { border-color: #e89a2e; color: #e89a2e; }
+#city-demand {
+  left: 300px;
+  transform: none;
+  width: min(640px, calc(100% - 620px));
+}
+
+#district-view {
+  position: fixed;
+  top: 40px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 18;
+  display: flex;
+  background: #12301f;
+}
+#district-view[hidden] { display: none !important; }
+#district-canvas { flex: 1 1 auto; width: auto; min-width: 0; height: 100%; display: block; cursor: pointer; }
+#district-card {
+  position: relative;
+  flex: 0 0 300px;
+  width: 300px;
+  height: 100%;
+  max-height: none;
+  padding: 12px 14px;
+  overflow: auto;
+  border-radius: 0;
+  border-left: 1px solid #c9a45c;
+}
+#district-card h2 { margin: 8px 0 4px; font-family: Palatino, Georgia, serif; color: #ecd08e; }
+#district-lenses { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+#district-lenses button, #district-list button {
+  background: #1e1e24;
+  color: #f5f0e8;
+  border: 1px solid rgba(201, 164, 92, 0.7);
+  border-radius: 4px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font: 13px "Barlow Condensed", sans-serif;
+}
+#district-lenses button.on { border-color: #00d4f5; color: #00d4f5; }
+#district-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+#district-list button { text-align: left; }
+body.view-yard #district-view { display: none !important; }
+body.view-map #toast { z-index: 40; }
 .adv-tabs button.on { background: linear-gradient(180deg, #5a4a24, #3a2f15); }
 #adv-body { overflow: auto; font-size: 13px; line-height: 1.4; }
 .adv-list { list-style: none; margin: 8px 0 0; padding: 0; }

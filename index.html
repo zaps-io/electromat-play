@@ -95,6 +95,19 @@
       <p class="muted">Map art is adapted from usaciv by Andrej Karpathy, MIT. The Zaps wordmark is the canonical mark.</p>
     </div>
 
+    <div id="district-view" hidden>
+      <canvas id="district-canvas" aria-label="District map"></canvas>
+      <aside id="district-card" class="panel">
+        <button id="district-close" type="button">Back to country</button>
+        <h2 id="district-name"></h2>
+        <p id="district-demand"></p>
+        <div id="district-lenses" role="toolbar" aria-label="District lenses"></div>
+        <p id="district-estimate" class="muted">Grid headroom is an estimate, not a measured utility limit.</p>
+        <div id="district-list"></div>
+        <button id="district-yard" type="button" hidden>Open yard</button>
+      </aside>
+    </div>
+
     <div id="loading">Surveying the land…</div>
 
     <img class="wordmark" src="assets/brand/zaps-wordmark-only-cream.svg?v=canon-1823" alt="Zaps" />

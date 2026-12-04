@@ -15,6 +15,7 @@ import { tips } from "../vendor/usaciv/js/ext/layers/tips.js";
 import { createEmpireLayer, empireSites } from "./sites.js";
 import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js";
 import { buildNetworkLenses } from "./network-lenses.js";
+import { cityPlan, drawDistrict, hitDistrict } from "./district.js";
 
 const TOP = 40;
 const $ = (id) => document.getElementById(id);
@@ -327,17 +328,70 @@ function main(bundle) {
     if (demand) demand.textContent = line;
   }
 
-  function openCityView(city) {
-    if (!city) return;
-    selectCity(city, { fly: false });
-    paintCityDemand(city);
+  const district = { city: null, plan: null, lens: "demand", focus: "" };
+  function hideDistrict() {
+    const el = $("district-view");
+    if (el) el.hidden = true;
+    district.city = null;
+  }
+  function paintDistrict() {
+    const canvas = $("district-canvas");
+    const city = district.city;
+    if (!canvas || !city || !district.plan) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(1, canvas.clientWidth);
+    const h = Math.max(1, canvas.clientHeight);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawDistrict(ctx, w, h, district.plan, district.lens, district.focus);
+    $("district-name").textContent = city.name;
+    const f = city.forecast || forecast(city);
     const site = siteOf(city);
-    if (site?.owner === 1) {
-      empire()?.enterYard(site.id);
-      return;
+    const hold = site?.owner > 1 ? `${site.factionName} holds this depot.` : "";
+    $("district-demand").textContent = hold
+      ? `${compact(f.cars)} cars/day · ${compact(f.av)} AV sessions/day. ${hold}`
+      : `${compact(f.cars)} cars/day · ${compact(f.av)} AV sessions/day`;
+    $("district-estimate").hidden = district.lens !== "headroom";
+    const yardBtn = $("district-yard");
+    yardBtn.hidden = site?.owner !== 1;
+    const rivalBtn = district.plan.rival
+      ? `<button type="button" data-rival="1">${esc(district.plan.rival.name)} station · locked</button>` : "";
+    $("district-list").innerHTML = district.plan.districts.map((d) =>
+      `<button type="button" data-district="${esc(d.id)}">${esc(d.name)}</button>`).join("")
+      + rivalBtn
+      + district.plan.lots.map((lot) =>
+        `<button type="button" data-lot="${esc(lot.id)}">Open lot · ${esc(lot.name)}</button>`).join("");
+    for (const b of $("district-lenses").querySelectorAll("button")) {
+      b.classList.toggle("on", b.dataset.lens === district.lens);
     }
-    if (city.cell != null) flyTo(w.grid.cx(city.cell), w.grid.cy(city.cell), Math.max(cam.scale, 1.05));
-    renderSheet(city);
+  }
+  function openDistrict(city, focus = "") {
+    if (!city) return;
+    hideTooltip();
+    selectCity(city, { fly: false });
+    $("site-sheet").hidden = true;
+    district.city = city;
+    district.plan = cityPlan(city, siteOf(city));
+    district.lens = "demand";
+    district.focus = focus || "";
+    const view = $("district-view");
+    view.hidden = false;
+    requestAnimationFrame(() => paintDistrict());
+    const lenses = $("district-lenses");
+    if (!lenses.childElementCount) {
+      lenses.innerHTML = [
+        ["demand", "Charge demand"],
+        ["av", "AV density"],
+        ["headroom", "Grid headroom"],
+      ].map(([id, label]) => `<button type="button" data-lens="${id}">${label}</button>`).join("");
+    }
+    paintDistrict();
+    syncDocks();
+  }
+  function openCityView(city, focus = "") {
+    openDistrict(city, focus);
   }
 
   function selectCity(city, { fly = true } = {}) {
@@ -410,13 +464,15 @@ function main(bundle) {
     const e = empire();
     const bag = e?.resources?.() || {};
     const sites = empireSites(empire, pack);
-    const rec = (act, id, label) => `<button type="button" class="adv-rec" data-act="${esc(act)}" data-id="${esc(id)}">${esc(label)}</button>`;
+    const rec = (act, id, label, focus = "") =>
+      `<button type="button" class="adv-rec" data-act="${esc(act)}" data-id="${esc(id)}" data-focus="${esc(focus)}">${esc(label)}</button>`;
     if (advisor.tab === "energy") {
       const ess = sites.reduce((n, s) => n + (s.owner === 1 ? (s.kits.bess || 0) : 0), 0);
       const dc = sites.reduce((n, s) => n + (s.owner === 1 ? (s.kits.dc || 0) : 0), 0);
       return `<p>Grid ${bag.grid ?? 0}/${bag.gridCap ?? 0} MW in use. ${dc} DC dispensers and ${ess} ESS on Zaps pads.</p>
         <p>Headroom is the spare megawatts after passenger and robotaxi load.</p>
         ${rec("lens", "headroom", "Show grid headroom")}
+        ${rec("district", "38060", "Show the Civic Center district in Phoenix", "civic-center")}
         ${rec("yard", "phoenix", "Open the Phoenix yard and add ESS")}`;
     }
     if (advisor.tab === "fleet") {
@@ -426,8 +482,8 @@ function main(bundle) {
       return `<p>Robotaxi sessions pile up in a few dense metros. Partnerships follow that heat.</p>
         <ul class="adv-list">${rows}</ul>
         ${rec("lens", "av", "Show AV density")}
-        ${rec("city", "41860", "Open the San Francisco city view")}
-        ${rec("city", "31080", "Open Los Angeles — a rival depot, not for sale")}`;
+        ${rec("district", "41860", "Show the Civic Center district in San Francisco", "civic-center")}
+        ${rec("district", "31080", "Open Los Angeles — a rival depot, not for sale", "midtown")}`;
     }
     if (advisor.tab === "finance") {
       return `<p>Capital ${esc("$" + compact(bag.capital || 0))}. Passenger sessions are the fare. AV sessions pay more per visit.</p>
@@ -706,7 +762,8 @@ function main(bundle) {
       if (k === "h") { userMoved = false; home(); requestDraw(); scheduleHash(); }
       if (k === "enter") enterSelected();
       if (k === "escape") {
-        if (dock.pickerOpen) dock.closePicker();
+        if (!$("district-view").hidden) hideDistrict();
+        else if (dock.pickerOpen) dock.closePicker();
         else if (!$("help-card").hidden) $("help-card").hidden = true;
         else if (!$("advisors").hidden) closeAdvisor();
         else clearSelection();
@@ -754,9 +811,100 @@ function main(bundle) {
         : cities.find((c) => c.id === b.dataset.id);
       if (!city) return;
       closeAdvisor();
-      openCityView(city);
+      if (b.dataset.act === "yard") {
+        hideDistrict();
+        empire()?.enterYard(site.id);
+        paintCityDemand(city);
+        return;
+      }
+      openCityView(city, b.dataset.focus || "");
     };
-    $("cv-back")?.addEventListener("click", () => empire()?.leaveYard());
+    function useLot(lot) {
+      const city = district.city;
+      const site = siteOf(city);
+      district.focus = lot.district;
+      paintDistrict();
+      if (site?.owner > 1) {
+        toast(`${site.factionName} keeps ${city.name}. No takeovers.`);
+        return;
+      }
+      if (site?.owner === 1) {
+        toast(`${city.name} already has a station. Opening the yard.`);
+        hideDistrict();
+        empire()?.enterYard(site.id);
+        paintCityDemand(city);
+        return;
+      }
+      if (site?.role === "open") {
+        const res = empire()?.foundSite(site.id);
+        if (res?.ok) {
+          hideDistrict();
+          empire()?.enterYard(site.id);
+          paintCityDemand(city);
+        } else toast(res?.reason || "Cannot build on that lot.");
+        return;
+      }
+      toast("This metro is not an open corridor.");
+    }
+    $("cv-back")?.addEventListener("click", () => { hideDistrict(); empire()?.leaveYard(); });
+    $("district-close").onclick = () => hideDistrict();
+    $("district-yard").onclick = () => {
+      const site = siteOf(district.city);
+      if (site?.owner !== 1) return;
+      const city = district.city;
+      hideDistrict();
+      empire()?.enterYard(site.id);
+      paintCityDemand(city);
+    };
+    $("district-lenses").onclick = (e) => {
+      const b = e.target.closest("[data-lens]");
+      if (!b || !district.city) return;
+      district.lens = b.dataset.lens;
+      paintDistrict();
+    };
+    $("district-list").onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b || !district.plan) return;
+      if (b.dataset.rival) {
+        const site = siteOf(district.city);
+        toast(`${site?.factionName || "That rival"} keeps ${district.city.name}. No takeovers.`);
+        return;
+      }
+      if (b.dataset.district) {
+        district.focus = b.dataset.district;
+        paintDistrict();
+        return;
+      }
+      const lot = district.plan.lots.find((l) => l.id === b.dataset.lot);
+      if (lot) useLot(lot);
+    };
+    $("district-canvas").addEventListener("click", (e) => {
+      if (!district.plan) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const hit = hitDistrict(district.plan, rect.width, rect.height, e.clientX - rect.left, e.clientY - rect.top);
+      if (!hit) return;
+      if (hit.kind === "depot") {
+        const site = siteOf(district.city);
+        if (site?.owner === 1) {
+          const city = district.city;
+          hideDistrict();
+          empire()?.enterYard(site.id);
+          paintCityDemand(city);
+        }
+        return;
+      }
+      if (hit.kind === "rival") {
+        const site = siteOf(district.city);
+        toast(`${site?.factionName || "That rival"} keeps ${district.city.name}. No takeovers.`);
+        return;
+      }
+      if (hit.kind === "lot") useLot(hit.lot);
+      if (hit.kind === "district") {
+        district.focus = hit.district.id;
+        paintDistrict();
+      }
+    });
+    window.addEventListener("resize", () => { if (!$("district-view").hidden) paintDistrict(); });
     $("sheet-close").onclick = () => clearSelection();
     $("sheet-enter").onclick = () => enterSelected();
     $("sheet-found").onclick = () => foundSelected();
