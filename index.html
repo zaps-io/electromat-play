@@ -92,7 +92,7 @@
       <p>The painted hex map is the network. Phoenix starts as your depot. Double-click it, or zoom in, to enter the yard. Crews, pads, and ages work there as before. Press M to come back.</p>
       <p>Open corridors can be founded once the Fleet age is paid. Rival depots never become yours.</p>
       <p>Arrows pan. The wheel zooms. / searches. L cycles lenses. H frames the country.</p>
-      <p class="muted">Map art is adapted from usaciv by Andrej Karpathy, MIT. The Zaps wordmark is the canonical mark.</p>
+      <p class="muted">Map art is adapted from usaciv by Andrej Karpathy, MIT. The Zaps wordmark is the canonical mark. District streets: Map data (c) OpenStreetMap contributors.</p>
     </div>
 
     <div id="district-view" hidden>
@@ -103,6 +103,7 @@
         <p id="district-demand"></p>
         <div id="district-lenses" role="toolbar" aria-label="District lenses"></div>
         <p id="district-estimate" class="muted">Grid headroom is an estimate, not a measured utility limit.</p>
+        <p id="district-credit" class="muted">Map data (c) OpenStreetMap contributors</p>
         <div id="district-list"></div>
         <button id="district-yard" type="button" hidden>Open yard</button>
       </aside>
@@ -131,6 +132,7 @@
       </header>
 
       <aside id="city-demand" class="panel" aria-label="City view">
+        <button id="cv-toggle" type="button" aria-expanded="true">Hide</button>
         <b id="cv-name">Phoenix</b>
         <p id="cv-line"></p>
         <p id="cv-built"></p>

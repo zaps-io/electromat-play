@@ -549,8 +549,23 @@
     fogDirty = true;
   }
 
+  function frameYard(city) {
+    if (!city) return;
+    const dock = Math.min(200, viewH() * 0.26);
+    const padL = 280;
+    const padR = 308;
+    const padT = 132;
+    const padB = dock + 52;
+    const availW = Math.max(240, viewW() - padL - padR);
+    const availH = Math.max(180, viewH() - padT - padB);
+    camera.zoom = clamp(Math.min(availW / 500, availH / 280), 0.85, 3.2);
+    const p = iso(city.col, city.row + 0.2);
+    camera.x = padL + availW / 2 - p.x * camera.zoom;
+    camera.y = padT + availH / 2 - p.y * camera.zoom + 36;
+    clampCamera();
+  }
   function focus(col, row, zoom, lift = 0) {
-    camera.zoom = clamp(zoom, 0.32, 1.85);
+    camera.zoom = clamp(zoom, 0.32, 3.2);
     const p = iso(col, row);
     camera.x = viewW() / 2 - p.x * camera.zoom;
     camera.y = viewH() / 2 - p.y * camera.zoom - lift;
@@ -2766,7 +2781,7 @@
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       const before = screenToWorld(e.clientX, e.clientY);
-      camera.zoom = clamp(camera.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), 0.32, 1.85);
+      camera.zoom = clamp(camera.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), 0.32, 3.2);
       const p = iso(before.col, before.row);
       camera.x = e.clientX - p.x * camera.zoom;
       camera.y = e.clientY - p.y * camera.zoom;
@@ -2808,7 +2823,8 @@
   function resize() {
     canvas.width = Math.max(1, canvas.clientWidth);
     canvas.height = Math.max(1, canvas.clientHeight);
-    if (state.shot) frameShot(state.shot);
+    if (state.view === "yard" && state.yardCity) frameYard(state.yardCity);
+    else if (state.shot) frameShot(state.shot);
   }
 
   function parkVehicle(kind, col, row, phase, extra) {
@@ -3091,7 +3107,7 @@
     state.build = null;
     syncViewClass();
     $("city-name").textContent = city.name;
-    focus(city.col, city.row + 0.8, 1.02, 80);
+    frameYard(city);
     window.dispatchEvent(new Event("empire-view"));
     syncHud();
     return true;
@@ -3122,7 +3138,8 @@
     state.yardCity = phx();
     state.view = document.body.classList.contains("view-yard") ? "yard" : "map";
     syncViewClass();
-    if (!shot) focus(phx().col, phx().row + 0.8, 1.02, 80);
+    if (!shot && state.view === "yard") frameYard(phx());
+    else if (!shot) focus(phx().col, phx().row + 0.8, 1.02, 80);
     if (shot === "age") showBanner("FLEET AGE");
     if (shot === "traffic") {
       const pay = vehicles.find((v) => v.phase === "pay");

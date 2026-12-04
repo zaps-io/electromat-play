@@ -237,10 +237,14 @@ body.view-yard .wordmark {
   cursor: not-allowed;
 }
 
+body.view-yard {
+  --dock: min(200px, 26vh);
+}
 #btn-idle {
   position: fixed;
-  left: 0;
-  top: 630px;
+  left: 8px;
+  top: auto;
+  bottom: calc(var(--dock, 200px) + 8px);
   width: 60px;
   height: 60px;
   z-index: 5;
@@ -261,9 +265,10 @@ body.view-yard .wordmark {
 #minimap {
   position: fixed;
   left: 0;
-  top: 700px;
-  width: 260px;
-  height: 200px;
+  top: auto;
+  bottom: 0;
+  width: 248px;
+  height: var(--dock, 200px);
   z-index: 5;
   background: var(--char);
   box-shadow: 0 0 0 2px var(--amber);
@@ -273,10 +278,12 @@ body.view-yard .wordmark {
 
 .select-panel {
   position: fixed;
-  left: 280px;
-  top: 700px;
-  width: 760px;
-  height: 200px;
+  left: 256px;
+  top: auto;
+  bottom: 0;
+  width: min(760px, calc(100vw - 256px - 304px));
+  height: var(--dock, 200px);
+  overflow: auto;
   z-index: 5;
   display: flex;
   gap: 12px;
@@ -375,9 +382,10 @@ body.view-yard .wordmark {
 
 #build-hint {
   position: fixed;
-  left: 280px;
-  top: 652px;
-  width: 760px;
+  left: 256px;
+  top: auto;
+  bottom: calc(var(--dock, 200px) + 8px);
+  width: min(760px, calc(100vw - 256px - 304px));
   margin: 0;
   padding: 6px 12px;
   z-index: 6;
@@ -409,8 +417,11 @@ body.view-yard .wordmark {
 #cmd {
   position: fixed;
   right: 12px;
-  top: 312px;
+  top: 132px;
+  bottom: 12px;
   width: 280px;
+  height: auto;
+  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -462,8 +473,8 @@ body.view-yard .wordmark {
   position: fixed;
   left: 12px;
   top: 52px;
-  width: 260px;
-  height: 240px;
+  width: 248px;
+  height: 150px;
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -634,12 +645,14 @@ body.view-map .minimap-toggle { z-index: 12; }
 }
 #city-demand {
   position: fixed;
-  top: 140px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(760px, 72vw);
+  top: 210px;
+  left: 12px;
+  transform: none;
+  width: 248px;
   z-index: 6;
-  padding: 8px 14px 10px;
+  padding: 8px 12px 10px;
+  max-height: calc(100vh - 210px - var(--dock, 200px) - 84px);
+  overflow: auto;
 }
 #city-demand b { font-family: "Palatino Linotype", Palatino, Georgia, serif; color: #ecd08e; font-size: 18px; }
 #city-demand p { margin: 3px 0; font-size: 13px; }
@@ -656,10 +669,17 @@ body.view-map .minimap-toggle { z-index: 12; }
   cursor: pointer;
 }
 #cv-back:hover, #district-close:hover, #district-yard:hover { border-color: #e89a2e; color: #e89a2e; }
-#city-demand {
-  left: 300px;
-  transform: none;
-  width: min(640px, calc(100% - 620px));
+#city-demand.collapsed p,
+#city-demand.collapsed #cv-back { display: none; }
+#cv-toggle {
+  float: right;
+  margin: 0 0 0 6px;
+  background: transparent;
+  color: #00d4f5;
+  border: 0;
+  cursor: pointer;
+  font: 700 12px "Barlow Condensed", sans-serif;
+  letter-spacing: 0.04em;
 }
 
 #district-view {

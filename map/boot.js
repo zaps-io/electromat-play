@@ -31,7 +31,8 @@ function empire() {
 }
 
 function main(bundle) {
-  const { world, cities, nation, lenses, empire: pack, infrastructure, trade } = bundle;
+  const { world, cities, nation, lenses, empire: pack, infrastructure, trade, districts: districtPack } = bundle;
+  const layouts = districtPack?.cities || {};
   const lensFile = lenses && Array.isArray(lenses.lenses) ? lenses : { groups: [], lenses: [] };
   const w = prepareWorld(world, cities, {});
   lensFile.groups = [...(lensFile.groups || []), { id: "network", name: "Charging" }];
@@ -373,7 +374,7 @@ function main(bundle) {
     selectCity(city, { fly: false });
     $("site-sheet").hidden = true;
     district.city = city;
-    district.plan = cityPlan(city, siteOf(city));
+    district.plan = cityPlan(city, siteOf(city), layouts[city.id]);
     district.lens = "demand";
     district.focus = focus || "";
     const view = $("district-view");
@@ -472,7 +473,7 @@ function main(bundle) {
       return `<p>Grid ${bag.grid ?? 0}/${bag.gridCap ?? 0} MW in use. ${dc} DC dispensers and ${ess} ESS on Zaps pads.</p>
         <p>Headroom is the spare megawatts after passenger and robotaxi load.</p>
         ${rec("lens", "headroom", "Show grid headroom")}
-        ${rec("district", "38060", "Show the Civic Center district in Phoenix", "civic-center")}
+        ${rec("district", "38060", "Show the Downtown district in Phoenix", "downtown")}
         ${rec("yard", "phoenix", "Open the Phoenix yard and add ESS")}`;
     }
     if (advisor.tab === "fleet") {
@@ -482,8 +483,8 @@ function main(bundle) {
       return `<p>Robotaxi sessions pile up in a few dense metros. Partnerships follow that heat.</p>
         <ul class="adv-list">${rows}</ul>
         ${rec("lens", "av", "Show AV density")}
-        ${rec("district", "41860", "Show the Civic Center district in San Francisco", "civic-center")}
-        ${rec("district", "31080", "Open Los Angeles — a rival depot, not for sale", "midtown")}`;
+        ${rec("district", "41860", "Show the Downtown district in San Francisco", "downtown")}
+        ${rec("district", "31080", "Show Mid-Wilshire in Los Angeles — a rival depot", "mid-wilshire")}`;
     }
     if (advisor.tab === "finance") {
       return `<p>Capital ${esc("$" + compact(bag.capital || 0))}. Passenger sessions are the fare. AV sessions pay more per visit.</p>
@@ -847,6 +848,13 @@ function main(bundle) {
       toast("This metro is not an open corridor.");
     }
     $("cv-back")?.addEventListener("click", () => { hideDistrict(); empire()?.leaveYard(); });
+    $("cv-toggle")?.addEventListener("click", () => {
+      const card = $("city-demand");
+      const collapsed = card.classList.toggle("collapsed");
+      const btn = $("cv-toggle");
+      btn.textContent = collapsed ? "Show" : "Hide";
+      btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    });
     $("district-close").onclick = () => hideDistrict();
     $("district-yard").onclick = () => {
       const site = siteOf(district.city);
@@ -1064,10 +1072,10 @@ function main(bundle) {
 const loading = $("loading");
 Promise.all([
   loadJSON("world"), loadJSON("cities"), loadJSON("nation"), loadJSON("lenses"),
-  loadJSON("empire"), loadJSON("infrastructure"), loadJSON("trade"),
+  loadJSON("empire"), loadJSON("infrastructure"), loadJSON("trade"), loadJSON("districts"),
 ]).then((rows) => {
-  const [world, cities, nation, lenses, empirePack, infrastructure, trade] = rows;
-  main({ world, cities, nation, lenses, empire: empirePack, infrastructure, trade });
+  const [world, cities, nation, lenses, empirePack, infrastructure, trade, districts] = rows;
+  main({ world, cities, nation, lenses, empire: empirePack, infrastructure, trade, districts });
 }).catch((err) => {
   if (loading) {
     loading.classList.add("error");
