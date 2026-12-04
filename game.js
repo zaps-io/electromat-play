@@ -549,6 +549,8 @@
     fogDirty = true;
   }
 
+  window.addEventListener("empire-art-ready", () => { landDirty = true; });
+
   function frameYard(city) {
     if (!city) return;
     const dock = Math.min(200, viewH() * 0.26);
@@ -1148,11 +1150,11 @@
 
   const SPRITE_KIND = {
     hq: "buildings/site_hq",
-    dc: "buildings/dc_canopy",
+    dc: "buildings/dc_dispenser",
     mcs: "buildings/mcs_gantry",
-    bess: "buildings/bess",
-    substation: "buildings/substation",
-    lounge: "buildings/lounge",
+    bess: "buildings/bess_container",
+    substation: "buildings/power_cabinet",
+    lounge: "buildings/lounge_pavilion",
     market: "buildings/solar_carport",
     warehouse: "buildings/crew_depot",
     sales: "buildings/crew_depot",
@@ -1486,7 +1488,13 @@
       g.setTransform(1, 0, 0, 1, -ORIGIN_X, -ORIGIN_Y);
       g.clearRect(ORIGIN_X, ORIGIN_Y, MAP_W, MAP_H);
       const ground = window.__ART_SLOTS__?.get?.("yardGround");
-      if (ground) g.drawImage(ground, ORIGIN_X, ORIGIN_Y, MAP_W, MAP_H);
+      let groundPat = null;
+      if (ground) {
+        groundPat = g.createPattern(ground, "repeat");
+        // Map texture space onto the iso plane: 7 tiles per repeat.
+        const k = 1 / (ground.naturalWidth || 512) * 7;
+        groundPat?.setTransform?.(new DOMMatrix([k * TW / 2, k * TH / 2, -k * TW / 2, k * TH / 2, 0, 0]));
+      }
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           const pts = tilePoly(c, r);
@@ -1498,6 +1506,17 @@
           g.strokeStyle = fill;
           g.stroke();
           speckleTile(g, c, r);
+          if (groundPat && plotOf[idx(c, r)] >= 0 && cities[plotOf[idx(c, r)]].owner === FACTION.zaps
+              && (biome[idx(c, r)] === GRAVEL || biome[idx(c, r)] === ROAD)) {
+            g.save();
+            poly(g, pts);
+            g.clip();
+            g.globalCompositeOperation = "overlay";
+            g.globalAlpha = state.age >= 1 ? 0.75 : 0.45;
+            g.fillStyle = groundPat;
+            g.fillRect(pts[0].x - TW, pts[0].y - TH, TW * 2, TH * 2);
+            g.restore();
+          }
           blendEdges(g, c, r);
           const o = owner[idx(c, r)];
           if (o) {

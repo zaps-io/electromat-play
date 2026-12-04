@@ -1107,11 +1107,13 @@ function main(bundle) {
       if (city) selectCity(city, { fly: false });
     },
     enterSelected,
+    repaintDistrict: () => { if (district.city && district.plan && !$("district-view").hidden) paintDistrict(); },
     scale: () => cam.scale,
   };
 }
 
 window.__ART_SLOTS__ = { get: artImage, set: setArtSlot };
+window.addEventListener("empire-art-ready", () => window.__MAP__?.repaintDistrict?.());
 
 const loading = $("loading");
 Promise.all([

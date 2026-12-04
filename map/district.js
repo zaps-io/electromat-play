@@ -3,6 +3,8 @@
 import { forecast } from "./charge.js";
 import { artImage } from "./art-slots.js";
 
+const PHOENIX_ID = "38060";
+
 function hashStr(s) {
   let h = 2166136261;
   for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -86,6 +88,7 @@ export function cityPlan(city, site, layout, extras = []) {
     }
   }
   return {
+    cityId: city.id,
     districts,
     lots,
     depot,
@@ -463,8 +466,17 @@ function drawTicks(ctx, view, w, h) {
 export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
   const view = viewFor(plan);
   ctx.clearRect(0, 0, w, h);
-  const base = artImage("districtBase");
-  if (base) ctx.drawImage(base, 0, 0, w, h);
+  // The generated ground texture is Phoenix only. Other metros keep the vector base.
+  const base = plan.cityId === PHOENIX_ID ? artImage("districtBase") : null;
+  if (base) {
+    // Cover-fit so the texture is never stretched. Freeways, water and labels are drawn on top.
+    const s = Math.max(w / base.naturalWidth, h / base.naturalHeight);
+    const dw = base.naturalWidth * s;
+    const dh = base.naturalHeight * s;
+    ctx.drawImage(base, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    ctx.fillStyle = "rgba(245,240,232,0.16)"; // light veil keeps labels readable
+    ctx.fillRect(0, 0, w, h);
+  }
   else if (view.mercator) {
     ctx.fillStyle = "#f4f0e8";
     ctx.fillRect(0, 0, w, h);
