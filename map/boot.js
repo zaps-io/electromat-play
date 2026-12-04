@@ -132,7 +132,10 @@ function main(bundle) {
   function refreshBadges() {
     const badges = new Map();
     for (const site of empireSites(empire, pack)) {
-      if (site.owner === 1) badges.set(site.city, { label: "ZAPS DEPOT", color: "#E63225" });
+      if (site.owner === 1) {
+        const n = Math.max(1, (empire()?.depots?.(site.id) || []).length);
+        badges.set(site.city, { label: n > 1 ? `ZAPS ×${n}` : "ZAPS DEPOT", color: "#E63225" });
+      }
       else if (site.owner > 1) badges.set(site.city, { label: site.factionName.toUpperCase(), color: site.color });
       else if (site.role === "open") badges.set(site.city, { label: "OPEN CORRIDOR", color: "#C9A45C" });
     }
@@ -313,17 +316,24 @@ function main(bundle) {
     scheduleHash();
   }
 
-  function paintCityDemand(city) {
+  function paintCityDemand(city, yard) {
     if (!city) return;
     const f = city.forecast || forecast(city);
     const site = siteOf(city);
-    const kits = site && empire()?.kits ? empire().kits(site.id) : {};
+    const activeId = yard?.id || site?.id;
+    const kits = activeId && empire()?.kits ? empire().kits(activeId) : {};
     const line = `${compact(f.cars)} cars/day · ${compact(f.av)} AV sessions/day · ${f.mw} MW of charger load`;
-    const built = `On the pad: ${kits.dc || 0} DC dispensers · ${kits.bess || 0} ESS · ${kits.lounge || 0} lounge · ${kits.market || 0} market`;
+    const built = `On this pad: ${kits.dc || 0} DC dispensers · ${kits.bess || 0} ESS · ${kits.lounge || 0} lounge · ${kits.market || 0} market`;
+    const depots = empire()?.depots?.(site?.id) || [];
     if ($("cv-name")) {
-      $("cv-name").textContent = city.name;
+      $("cv-name").textContent = yard?.metro ? yard.name : city.name;
       $("cv-line").textContent = line;
       $("cv-built").textContent = site?.owner === 1 ? built : (site?.owner > 1 ? `${site.factionName} holds this depot. It cannot be taken.` : "No Zaps station yet. Found one, then open the yard.");
+      const box = $("cv-depots");
+      if (box) {
+        box.innerHTML = depots.map((d) =>
+          `<button type="button" data-yard="${esc(d.id)}">${esc(d.district)}${d.id === activeId ? " · this yard" : ""}</button>`).join("");
+      }
     }
     const demand = $("sheet-demand");
     if (demand) demand.textContent = line;
@@ -374,7 +384,9 @@ function main(bundle) {
     selectCity(city, { fly: false });
     $("site-sheet").hidden = true;
     district.city = city;
-    district.plan = cityPlan(city, siteOf(city), layouts[city.id]);
+    const site = siteOf(city);
+    const extras = (empire()?.depots?.(site?.id) || []).filter((d) => d.id !== site?.id);
+    district.plan = cityPlan(city, site, layouts[city.id], extras);
     district.lens = "demand";
     district.focus = focus || "";
     const view = $("district-view");
@@ -474,6 +486,19 @@ function main(bundle) {
         <p>Headroom is the spare megawatts after passenger and robotaxi load.</p>
         ${rec("lens", "headroom", "Show grid headroom")}
         ${rec("district", "38060", "Show the Downtown district in Phoenix", "downtown")}
+        ${(() => {
+          const phxCity = cities.find((c) => c.id === "38060");
+          if (!phxCity) return "";
+          const owned = (empire()?.depots?.("phoenix") || []).filter((d) => d.id !== "phoenix");
+          const plan = cityPlan(phxCity, siteOf(phxCity), layouts["38060"], owned);
+          const ranked = plan.lots.slice().sort((a, b) => {
+            const ha = plan.districts.find((d) => d.id === a.district)?.headroom || 0;
+            const hb = plan.districts.find((d) => d.id === b.district)?.headroom || 0;
+            return hb - ha;
+          });
+          const lot = ranked[0];
+          return lot ? rec("lot", "38060", `Second depot: the ${lot.name} lot has the most headroom (estimate)`, lot.district) : "";
+        })()}
         ${rec("yard", "phoenix", "Open the Phoenix yard and add ESS")}`;
     }
     if (advisor.tab === "fleet") {
@@ -830,9 +855,10 @@ function main(bundle) {
         return;
       }
       if (site?.owner === 1) {
-        toast(`${city.name} already has a station. Opening the yard.`);
+        const res = empire()?.foundDepot(site.id, lot.name);
+        if (!res?.ok) { toast(res?.reason || "Cannot found there."); return; }
         hideDistrict();
-        empire()?.enterYard(site.id);
+        empire()?.enterYard(res.id);
         paintCityDemand(city);
         return;
       }
@@ -889,16 +915,13 @@ function main(bundle) {
     $("district-canvas").addEventListener("click", (e) => {
       if (!district.plan) return;
       const rect = e.currentTarget.getBoundingClientRect();
-      const hit = hitDistrict(district.plan, rect.width, rect.height, e.clientX - rect.left, e.clientY - rect.top);
+      const hit = hitDistrict(district.plan, rect.width, rect.height, e.clientX - rect.left, e.clientY - rect.top, district.focus);
       if (!hit) return;
       if (hit.kind === "depot") {
-        const site = siteOf(district.city);
-        if (site?.owner === 1) {
-          const city = district.city;
-          hideDistrict();
-          empire()?.enterYard(site.id);
-          paintCityDemand(city);
-        }
+        const city = district.city;
+        hideDistrict();
+        empire()?.enterYard(hit.id);
+        paintCityDemand(city);
         return;
       }
       if (hit.kind === "rival") {
@@ -996,10 +1019,18 @@ function main(bundle) {
       requestDraw();
     });
     const paintYardCity = () => {
-      const yard = pack.sites.find((s) => s.id === empire()?.yardId?.());
-      const city = yard && cities.find((c) => c.id === yard.city);
-      if (city) paintCityDemand(city);
+      const yardId = empire()?.yardId?.();
+      const live = (empire()?.cities?.() || []).find((c) => c.id === yardId);
+      const parentId = live?.metro || yardId;
+      const site = pack.sites.find((s) => s.id === parentId);
+      const city = site && cities.find((c) => c.id === site.city);
+      if (city) paintCityDemand(city, live);
     };
+    $("cv-depots")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-yard]");
+      if (!b) return;
+      empire()?.enterYard(b.dataset.yard);
+    });
     setInterval(() => {
       if (document.body.classList.contains("view-yard")) paintYardCity();
       if (!document.body.classList.contains("view-map")) return;

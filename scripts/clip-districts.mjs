@@ -188,13 +188,14 @@ function takeLines(file, into, limit) {
     const b = bounds(pts);
     if (lineLen(pts) < 0.01) continue;
     const kind = into === "roads" && el.tags && el.tags.highway === "motorway" ? "f" : "a";
+    const ref = into === "roads" ? routeShield(el.tags) : "";
     for (const city of nearby(b)) {
       const pieces = quant(pts, city.box).map((q) => dp(q, 8));
       for (const q of pieces) {
         let span = 0;
         for (let i = 1; i < q.length; i++) span += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]);
         if (span < 12) continue;
-        city[into].push(into === "roads" ? { k: kind, q, len: span } : { q, len: span });
+        city[into].push(into === "roads" ? { k: kind, q, len: span, ref } : { q, len: span });
         used += 1;
       }
       const bag = city[into];
@@ -332,8 +333,48 @@ function emit(lines, limit) {
     .slice(0, limit)
     .map((item) => item.pts);
 }
+function routeShield(tags) {
+  const raw = String((tags && tags.ref) || "").split(";")[0].split("/")[0].trim();
+  let m;
+  if (/loop/i.test(raw) && (m = raw.match(/(\d{2,3})/))) return `Loop ${m[1]}`;
+  if (/^AZ[\s-]*101\b/i.test(raw)) return "Loop 101";
+  if ((m = raw.match(/^I[\s-]*(\d{1,3})\b/i))) return `I-${m[1]}`;
+  if ((m = raw.match(/^US[\s-]*(\d{1,3})\b/i))) return `US-${m[1]}`;
+  if ((m = raw.match(/^(?:SR|State)[\s-]*(\d{1,3})\b/i))) return `SR-${m[1]}`;
+  if ((m = raw.match(/^(?:Loop|LP|Belt)[\s-]*(\d{1,3})\b/i))) return `Loop ${m[1]}`;
+  if ((m = raw.match(/^[A-Z]{2}[\s-]+(\d{1,3})\b/))) return `SR-${m[1]}`;
+  return "";
+}
+function smooth(pts) {
+  if (pts.length < 4) return pts;
+  const out = [pts[0]];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    out.push([Math.round((a[0] * 3 + b[0]) / 4), Math.round((a[1] * 3 + b[1]) / 4)]);
+    out.push([Math.round((a[0] + b[0] * 3) / 4), Math.round((a[1] + b[1] * 3) / 4)]);
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
 function stitchRoads(items) {
-  return emit(items.map((item) => item.q), 18).map((q) => ["f", q]);
+  const groups = new Map();
+  for (const item of items) {
+    const key = item.ref || "";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item.q);
+  }
+  const out = [];
+  for (const [ref, lines] of groups) {
+    const stitched = stitchLines(lines)
+      .map((pts) => ({ pts: smooth(pts), len: qlen(pts) }))
+      .filter((item) => item.len > (ref ? 36 : 110) && item.pts.length >= 2)
+      .sort((a, b) => b.len - a.len)
+      .slice(0, ref ? 2 : 3);
+    for (const item of stitched) out.push({ ref, pts: item.pts });
+  }
+  out.sort((a, b) => qlen(b.pts) - qlen(a.pts));
+  return out.slice(0, 16);
 }
 function stitchPlain(items, limit) {
   return emit(items.map((item) => item.q || item), limit);
@@ -400,7 +441,8 @@ for (const city of targets) {
 function gridAngle(roads) {
   const bins = new Map();
   for (const road of roads) {
-    const pts = road[1];
+    const pts = road.pts || road[1];
+    if (!pts) continue;
     for (let i = 1; i < pts.length; i++) {
       const dx = pts[i][0] - pts[i - 1][0];
       const dy = pts[i - 1][1] - pts[i][1];

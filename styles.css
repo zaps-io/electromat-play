@@ -474,7 +474,8 @@ body.view-yard {
   left: 12px;
   top: 52px;
   width: 248px;
-  height: 150px;
+  height: 140px;
+  overflow: hidden;
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -670,7 +671,19 @@ body.view-map .minimap-toggle { z-index: 12; }
 }
 #cv-back:hover, #district-close:hover, #district-yard:hover { border-color: #e89a2e; color: #e89a2e; }
 #city-demand.collapsed p,
-#city-demand.collapsed #cv-back { display: none; }
+#city-demand.collapsed #cv-back,
+#city-demand.collapsed #cv-depots { display: none; }
+#cv-depots { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+#cv-depots button {
+  text-align: left;
+  background: #1e1e24;
+  color: #f5f0e8;
+  border: 1px solid #00d4f5;
+  border-radius: 4px;
+  padding: 3px 8px;
+  cursor: pointer;
+  font: 700 13px "Barlow Condensed", sans-serif;
+}
 #cv-toggle {
   float: right;
   margin: 0 0 0 6px;
