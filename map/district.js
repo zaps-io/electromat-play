@@ -21,6 +21,7 @@ function slug(name) {
 export function cityPlan(city, site, layout, extras = []) {
   const f = city.forecast || forecast(city);
   const seed = hashStr(city.id || city.name);
+  const merc = layout?.proj === "mercator";
   const areas = layout?.areas?.length ? layout.areas : [
     { id: "downtown", n: "Downtown", x: 480, y: 460 },
     { id: "midtown", n: "Midtown", x: 620, y: 380 },
@@ -32,14 +33,14 @@ export function cityPlan(city, site, layout, extras = []) {
   const sum = weights.reduce((a, b) => a + b, 0);
   const districts = areas.map((area, i) => {
     const share = weights[i] / sum;
-    const nx = area.x / 1000;
-    const ny = area.y / 1000;
+    const nx = merc ? area.x : area.x / 1000;
+    const ny = merc ? area.y : area.y / 1000;
     const raw = 1.1 + unit(seed + i * 3) * 3.6 - Math.min(2.8, f.mw * share * 0.05);
     return {
       id: area.id || slug(area.n),
       name: area.n,
-      x: Math.max(0.02, nx - 0.09),
-      y: Math.max(0.02, ny - 0.07),
+      x: merc ? nx : Math.max(0.02, nx - 0.09),
+      y: merc ? ny : Math.max(0.02, ny - 0.07),
       w: 0.18,
       h: 0.14,
       cx: nx,
@@ -79,8 +80,8 @@ export function cityPlan(city, site, layout, extras = []) {
         id: `lot-${d.id}`,
         district: d.id,
         name: d.name,
-        x: Math.min(0.92, d.cx + 0.045),
-        y: Math.min(0.9, d.cy + 0.04),
+        x: merc ? d.cx + 900 : Math.min(0.92, d.cx + 0.045),
+        y: merc ? d.cy - 700 : Math.min(0.9, d.cy + 0.04),
       });
     }
   }
@@ -94,8 +95,12 @@ export function cityPlan(city, site, layout, extras = []) {
     roads: layout?.roads || [],
     water: layout?.water || [],
     coast: layout?.coast || [],
-    ang: layout?.ang || 0,
-    hills: layout?.hills || "",
+    ang: merc ? 0 : (layout?.ang || 0),
+    hills: merc ? "" : (layout?.hills || ""),
+    proj: merc ? "mercator" : "",
+    frame: layout?.frame || null,
+    bounds: layout?.bounds || null,
+    grid: layout?.grid || null,
   };
 }
 
@@ -128,6 +133,9 @@ function asRoad(road) {
 }
 
 export function viewFor(plan) {
+  if (plan.proj === "mercator" && plan.frame) {
+    return { mercator: true, fw: plan.frame[0], fh: plan.frame[1], bounds: plan.bounds };
+  }
   const ds = plan.districts || [];
   let minx = 1;
   let miny = 1;
@@ -144,21 +152,32 @@ export function viewFor(plan) {
   return { minx: minx - padX, miny: miny - padY, maxx: maxx + padX, maxy: maxy + padY };
 }
 
-function proj(view, u, v, w, h) {
+function locate(view, u, v, w, h) {
+  if (view.mercator) {
+    const scale = Math.min(w / view.fw, h / view.fh);
+    const ox = (w - view.fw * scale) / 2;
+    const oy = (h - view.fh * scale) / 2;
+    return [ox + u * scale, oy + (view.fh - v) * scale];
+  }
   const nx = (u - view.minx) / Math.max(0.08, view.maxx - view.minx);
   const ny = (v - view.miny) / Math.max(0.08, view.maxy - view.miny);
   return [nx * w, ny * h];
+}
+function ptLoc(view, pt, w, h) {
+  if (view.mercator) return locate(view, pt[0], pt[1], w, h);
+  return locate(view, pt[0] / 1000, pt[1] / 1000, w, h);
 }
 
 function strokeChain(ctx, view, w, h, pts) {
   if (!pts || pts.length < 2) return;
   let open = false;
   let prev = null;
-  const at = (pt) => proj(view, pt[0] / 1000, pt[1] / 1000, w, h);
+  const jumpMax = view.mercator ? 80000 : 150;
+  const at = (pt) => ptLoc(view, pt, w, h);
   for (const pt of pts) {
     const p = at(pt);
     const jump = prev ? Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) : 0;
-    if (!prev || jump > 150) {
+    if (!prev || jump > jumpMax) {
       if (open) ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(p[0], p[1]);
@@ -287,12 +306,12 @@ function placeName(ctx, name, stat, cx, cy, radius, w, h, placed) {
   ink(ctx, stat, cx - ctx.measureText(stat).width / 2, cy + 16);
 }
 
-function subchains(pts) {
+function subchains(pts, jump = 150) {
   const out = [];
   let cur = [];
   for (const pt of pts) {
     const prev = cur[cur.length - 1];
-    if (prev && Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) > 150) {
+    if (prev && Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) > jump) {
       if (cur.length > 1) out.push(cur);
       cur = [pt];
     } else cur.push(pt);
@@ -301,11 +320,12 @@ function subchains(pts) {
   return out.length ? out : [pts];
 }
 function screenLen(view, pts, w, h) {
+  const jump = view.mercator ? 80000 : 150;
   let n = 0;
   for (let i = 1; i < pts.length; i++) {
-    if (Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) > 150) continue;
-    const a = proj(view, pts[i - 1][0] / 1000, pts[i - 1][1] / 1000, w, h);
-    const b = proj(view, pts[i][0] / 1000, pts[i][1] / 1000, w, h);
+    if (Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) > jump) continue;
+    const a = ptLoc(view, pts[i - 1], w, h);
+    const b = ptLoc(view, pts[i], w, h);
     n += Math.hypot(a[0] - b[0], a[1] - b[1]);
   }
   return n;
@@ -353,12 +373,103 @@ function forcedLabel(ctx, text, x, y, placed) {
   ink(ctx, text, x, y);
 }
 
-export function drawDistrict(ctx, w, h, plan, lens, focus) {
+function mileBasemap(ctx, view, plan, w, h) {
+  const grid = plan.grid;
+  if (!grid || !grid.step) return;
+  const { step } = grid;
+  const x0 = grid.x - Math.ceil(grid.x / step) * step;
+  const y0 = grid.y - Math.ceil(grid.y / step) * step;
+  const xs = [];
+  const ys = [];
+  for (let gx = x0; gx <= view.fw + step; gx += step) if (gx >= -step) xs.push(gx);
+  for (let gy = y0; gy <= view.fh + step; gy += step) if (gy >= -step) ys.push(gy);
+  ctx.save();
+  for (let i = 0; i < xs.length - 1; i++) {
+    for (let j = 0; j < ys.length - 1; j++) {
+      if (((i + j) & 1) === 0) continue;
+      const a = locate(view, xs[i], ys[j], w, h);
+      const b = locate(view, xs[i + 1], ys[j + 1], w, h);
+      ctx.fillStyle = "rgba(30, 30, 36, 0.04)";
+      ctx.fillRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+    }
+  }
+  ctx.strokeStyle = "rgba(30, 30, 36, 0.18)";
+  ctx.lineWidth = 1;
+  for (const gx of xs) {
+    const a = locate(view, gx, 0, w, h);
+    const b = locate(view, gx, view.fh, w, h);
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+  }
+  for (const gy of ys) {
+    const a = locate(view, 0, gy, w, h);
+    const b = locate(view, view.fw, gy, w, h);
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawTicks(ctx, view, w, h) {
+  const bounds = view.bounds;
+  if (!bounds) return;
+  const [west, south, east, north] = bounds;
+  const R = 6378137;
+  const rad = Math.PI / 180;
+  const mx = (lon) => R * lon * rad;
+  const my = (lat) => {
+    const s = Math.sin(lat * rad);
+    return (R * Math.log((1 + s) / (1 - s))) / 2;
+  };
+  const x0 = mx(west);
+  const y0 = my(south);
+  ctx.save();
+  ctx.strokeStyle = "rgba(20, 60, 90, 0.45)";
+  ctx.fillStyle = "#14324a";
+  ctx.font = "600 12px \"Barlow Condensed\", sans-serif";
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  for (let lon = Math.ceil(west * 10) / 10; lon < east - 0.01; lon += 0.1) {
+    const x = mx(lon) - x0;
+    const a = locate(view, x, 0, w, h);
+    const b = locate(view, x, view.fh, w, h);
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillText(`${Math.abs(lon).toFixed(1)}°W`, a[0] + 3, Math.min(a[1], b[1]) + 14);
+    ctx.setLineDash([4, 4]);
+  }
+  for (let lat = Math.ceil(south * 10) / 10; lat < north - 0.01; lat += 0.1) {
+    const y = my(lat) - y0;
+    const a = locate(view, 0, y, w, h);
+    const b = locate(view, view.fw, y, w, h);
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillText(`${lat.toFixed(1)}°N`, a[0] + 4, a[1] - 4);
+    ctx.setLineDash([4, 4]);
+  }
+  ctx.restore();
+}
+
+export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
   const view = viewFor(plan);
   ctx.clearRect(0, 0, w, h);
   const base = artImage("districtBase");
   if (base) ctx.drawImage(base, 0, 0, w, h);
-  else {
+  else if (view.mercator) {
+    ctx.fillStyle = "#f4f0e8";
+    ctx.fillRect(0, 0, w, h);
+    mileBasemap(ctx, view, plan, w, h);
+  } else {
     const g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, "#f3ead6");
     g.addColorStop(1, "#c9b48a");
@@ -366,7 +477,7 @@ export function drawDistrict(ctx, w, h, plan, lens, focus) {
     ctx.fillRect(0, 0, w, h);
     cityFabric(ctx, w, h, plan.ang || 0);
   }
-  hills(ctx, w, h, plan.hills);
+  if (!view.mercator) hills(ctx, w, h, plan.hills);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.strokeStyle = "#1a6f86";
@@ -375,7 +486,7 @@ export function drawDistrict(ctx, w, h, plan, lens, focus) {
   ctx.strokeStyle = "#1493b0";
   ctx.lineWidth = 8;
   for (const line of plan.coast || []) strokeChain(ctx, view, w, h, line);
-  const centers = plan.districts.map((d) => proj(view, d.cx, d.cy, w, h));
+  const centers = plan.districts.map((d) => locate(view, d.cx, d.cy, w, h));
   const vals = plan.districts.map((d) => valueOf(d, lens));
   const lo = Math.min(...vals);
   const hi = Math.max(...vals);
@@ -415,7 +526,7 @@ export function drawDistrict(ctx, w, h, plan, lens, focus) {
     placeName(ctx, d.name, stat, d._p[0], d._p[1], d._r, w, h, placed);
   }
   for (const lot of plan.lots) {
-    const [x, y] = proj(view, lot.x, lot.y, w, h);
+    const [x, y] = locate(view, lot.x, lot.y, w, h);
     ctx.strokeStyle = "#00d4f5";
     ctx.lineWidth = 1.5;
     ctx.setLineDash([5, 4]);
@@ -425,14 +536,14 @@ export function drawDistrict(ctx, w, h, plan, lens, focus) {
     forcedLabel(ctx, "Open lot", x - 24, y + 26, placed);
   }
   for (const pin of plan.depots || []) {
-    const [x, y] = proj(view, pin.x, pin.y, w, h);
+    const [x, y] = locate(view, pin.x, pin.y, w, h);
     ctx.fillStyle = "#e63225";
     ctx.fillRect(x - 7, y - 7, 14, 14);
     ctx.font = "700 12px \"Barlow Condensed\", sans-serif";
     forcedLabel(ctx, pin.name === "Downtown" ? "Zaps station" : `Zaps · ${pin.name}`, x + 12, y + 18, placed);
   }
   if (plan.rival) {
-    const [x, y] = proj(view, plan.rival.x, plan.rival.y, w, h);
+    const [x, y] = locate(view, plan.rival.x, plan.rival.y, w, h);
     ctx.fillStyle = plan.rival.color;
     ctx.fillRect(x - 7, y - 7, 14, 14);
     ctx.strokeStyle = "#1e1e24";
@@ -450,21 +561,29 @@ export function drawDistrict(ctx, w, h, plan, lens, focus) {
     if (!prev || len > prev.len) byRef.set(road.ref, { road, len });
   }
   for (const [ref, { road }] of byRef) {
-    const run = subchains(road.pts).sort((a, b) => screenLen(view, b, w, h) - screenLen(view, a, w, h))[0];
-    const samples = [0.5, 0.35, 0.65, 0.22, 0.78, 0.12, 0.88];
-    for (const t of samples) {
-      const i = Math.min(run.length - 1, Math.floor(t * (run.length - 1)));
-      const [x, y] = proj(view, run[i][0] / 1000, run[i][1] / 1000, w, h);
-      if (shieldAt(ctx, ref, x, y - 14, placed, w, h)) break;
+    const run = subchains(road.pts, view.mercator ? 80000 : 150)
+      .sort((a, b) => screenLen(view, b, w, h) - screenLen(view, a, w, h))[0];
+    const candidates = [];
+    const step = Math.max(1, Math.floor(run.length / 28));
+    for (let i = 0; i < run.length; i += step) {
+      const [x, y] = ptLoc(view, run[i], w, h);
+      if (x < 10 || y < 10 || x > w - 10 || y > h - 10) continue;
+      if (centers.some((c, k) => Math.hypot(x - c[0], y - c[1]) < plan.districts[k]._r + 26)) continue;
+      candidates.push({ x, y, d: Math.hypot(x - w / 2, y - h / 2) });
+    }
+    candidates.sort((a, b) => a.d - b.d);
+    for (const spot of candidates) {
+      if (shieldAt(ctx, ref, spot.x, spot.y - 14, placed, w, h)) break;
     }
   }
+  if (opts.ticks && view.mercator) drawTicks(ctx, view, w, h);
   legend(ctx, lens || "demand", w, h);
 }
 
 export function hitDistrict(plan, w, h, px, py, focus) {
   const view = viewFor(plan, focus);
   const near = (u, v, r) => {
-    const [x, y] = proj(view, u, v, w, h);
+    const [x, y] = locate(view, u, v, w, h);
     return Math.hypot(px - x, py - y) < r;
   };
   for (const pin of plan.depots || []) {
@@ -475,7 +594,7 @@ export function hitDistrict(plan, w, h, px, py, focus) {
   let best = null;
   let bestD = 1e9;
   for (const d of plan.districts) {
-    const [x, y] = proj(view, d.cx, d.cy, w, h);
+    const [x, y] = locate(view, d.cx, d.cy, w, h);
     const dist = Math.hypot(px - x, py - y);
     if (dist < bestD) { bestD = dist; best = d; }
   }

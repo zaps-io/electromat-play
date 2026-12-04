@@ -365,7 +365,9 @@ function main(bundle) {
     canvas.height = Math.round(h * dpr);
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawDistrict(ctx, w, h, district.plan, district.lens, district.focus);
+    drawDistrict(ctx, w, h, district.plan, district.lens, district.focus, {
+      ticks: new URLSearchParams(location.search).has("ticks"),
+    });
     $("district-name").textContent = city.name;
     const f = city.forecast || forecast(city);
     const site = siteOf(city);

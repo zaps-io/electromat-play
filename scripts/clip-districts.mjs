@@ -576,6 +576,11 @@ function gridAngle(roads) {
 }
 
 const outPath = new URL("../data/map/districts.json", import.meta.url);
+let previous = {};
+try { previous = JSON.parse(readFileSync(outPath, "utf8")).cities || {}; } catch { /* first bake */ }
+for (const [id, prev] of Object.entries(previous)) {
+  if (prev && prev.proj === "mercator") outCities[id] = prev;
+}
 const payload = { attr: "Map data (c) OpenStreetMap contributors", cities: outCities };
 writeFileSync(outPath, JSON.stringify(payload));
 const sample = ["38060", "31080", "41860", "35620"];
