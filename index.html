@@ -11,64 +11,173 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Barlow+Condensed:wght@500;600;700&family=Share+Tech+Mono&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=empire-art" />
+    <link rel="stylesheet" href="vendor/usaciv/css/map.css?v=usaciv-map" />
+    <link rel="stylesheet" href="styles.css?v=empire-map" />
   </head>
   <body>
+    <script>
+      (function () {
+        var q = new URLSearchParams(location.search);
+        var h = new URLSearchParams(String(location.hash || "").replace(/^#/, ""));
+        var yard = q.get("yard") === "1" || q.has("shot") || h.get("view") === "yard";
+        document.body.className = yard ? "view-yard" : "view-map";
+      })();
+    </script>
     <canvas id="world"></canvas>
+    <canvas id="map" role="img" aria-label="Hex map of the contiguous United States"></canvas>
 
-    <header class="res-bar" aria-label="Resources">
-      <div class="chips">
-        <div class="chip" title="Capital"><i>💲</i><b id="res-capital">0</b></div>
-        <div class="chip" id="chip-grid" title="Grid MW used / capacity"><i>⚡</i><b id="res-grid">0/2</b></div>
-        <div class="chip" title="Permits"><i>📄</i><b id="res-permits">0</b></div>
-        <div class="chip" title="Copper / Steel"><i>🔩</i><b><span id="res-copper">0</span>/<span id="res-steel">0</span></b></div>
-        <div class="chip" title="Crews idle / total"><i>👷</i><b id="res-crews">0/0</b></div>
+    <header id="topbar">
+      <div class="brand" title="Zaps"><span class="brand-text">Zaps</span></div>
+      <div id="yields" class="yields" aria-label="Empire yields"></div>
+      <div class="spacer"></div>
+      <div class="search" role="search">
+        <span class="search-ic" aria-hidden="true"></span>
+        <input id="search-input" type="search" placeholder="Search cities &amp; states" autocomplete="off" spellcheck="false" aria-label="Search cities and states (/)" />
+        <kbd class="search-kbd" aria-hidden="true">/</kbd>
       </div>
-      <div class="clock-block">
-        <b id="clock">10:00</b>
-        <button type="button" id="spd-0" title="Pause">❚❚</button>
-        <button type="button" id="spd-1" class="on" title="Normal">1</button>
-        <button type="button" id="spd-2" title="Fast">2</button>
-        <button type="button" id="spd-4" title="Faster">4</button>
+      <div id="turn" class="turn"></div>
+      <div class="tb-buttons">
+        <button id="btn-share" class="btn" type="button" title="Copy a link to this view">Link</button>
+        <button id="btn-help" class="btn btn-icon" type="button" title="Help (?)">?</button>
+        <button id="btn-advisors" class="btn" type="button" title="Council of advisors">Advisors</button>
       </div>
     </header>
 
-    <img class="wordmark" src="assets/brand/zaps-wordmark-only-cream.svg?v=canon-1823" alt="Zaps" />
-
-    <div class="age-cluster panel" id="age-plate">
-      <div class="emblem" id="age-emblem">I</div>
-      <div class="age-copy">
-        <p id="age-name">PILOT AGE</p>
-        <p id="city-name">Phoenix</p>
+    <div id="tooltip" class="tooltip" hidden></div>
+    <div id="lens-area">
+      <div id="lens-picker" class="panel lens-picker" hidden role="dialog" aria-label="Choose a lens"></div>
+      <div id="legend" class="panel legend" hidden role="group" aria-label="Lens legend"></div>
+      <div id="lens-dock" class="panel lens-dock" role="toolbar" aria-label="Map lenses">
+        <div id="lens-quick" class="lens-quick"></div>
+        <button id="btn-lenses" class="lens-btn lens-more" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="lens-picker">Lenses</button>
       </div>
-      <p id="share">0%</p>
-      <button type="button" id="btn-age">Research</button>
+    </div>
+    <div id="hex-minimap-wrap" class="panel"><canvas id="hex-minimap" aria-label="Minimap: click to jump"></canvas></div>
+    <button id="btn-minimap" class="panel minimap-toggle" type="button" aria-pressed="false" aria-label="Show the minimap"></button>
+    <div id="search-results" class="panel search-results" hidden></div>
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <aside id="advisors" class="panel" hidden aria-label="Advisors">
+      <header class="adv-head">
+        <b>Council</b>
+        <button id="adv-close" class="icon-btn" type="button" aria-label="Close advisors">✕</button>
+      </header>
+      <nav id="adv-tabs" class="adv-tabs">
+        <button type="button" data-tab="network" class="on">Network</button>
+        <button type="button" data-tab="energy">Energy</button>
+        <button type="button" data-tab="fleet">Fleet</button>
+        <button type="button" data-tab="finance">Finance</button>
+        <button type="button" data-tab="rivals">Rivals</button>
+      </nav>
+      <div id="adv-body"></div>
+    </aside>
+
+    <aside id="site-sheet" class="panel" hidden aria-label="Place">
+      <button id="sheet-close" class="icon-btn" type="button" aria-label="Close">✕</button>
+      <h2 id="sheet-name"></h2>
+      <p id="sheet-meta"></p>
+      <div id="sheet-yields"></div>
+      <p id="sheet-demand"></p>
+      <p id="sheet-role"></p>
+      <p id="sheet-kits"></p>
+      <div class="sheet-actions">
+        <button id="sheet-enter" type="button">Open yard</button>
+        <button id="sheet-found" type="button">Found station</button>
+      </div>
+    </aside>
+
+    <div id="help-card" class="panel" hidden role="dialog" aria-label="Help">
+      <button id="help-close" class="icon-btn" type="button" aria-label="Close help">✕</button>
+      <h2>How the map plays</h2>
+      <p>The painted hex map is the network. Phoenix starts as your depot. Double-click it, or zoom in, to enter the yard. Crews, pads, and ages work there as before. Press M to come back.</p>
+      <p>Open corridors can be founded once the Fleet age is paid. Rival depots never become yours.</p>
+      <p>Arrows pan. The wheel zooms. / searches. L cycles lenses. H frames the country.</p>
+      <p class="muted">Map art is adapted from usaciv by Andrej Karpathy, MIT. The Zaps wordmark is the canonical mark. District streets: Map data (c) OpenStreetMap contributors.</p>
     </div>
 
-    <button type="button" id="btn-idle" title="Idle crew (.)">0</button>
-    <canvas id="minimap" aria-label="Minimap"></canvas>
+    <div id="district-view" hidden>
+      <canvas id="district-canvas" aria-label="District map"></canvas>
+      <aside id="district-card" class="panel">
+        <button id="district-close" type="button">Back to country</button>
+        <h2 id="district-name"></h2>
+        <p id="district-demand"></p>
+        <div id="district-lenses" role="toolbar" aria-label="District lenses"></div>
+        <p id="district-estimate" class="muted">Grid headroom is an estimate, not a measured utility limit.</p>
+        <p id="district-credit" class="muted">Map data (c) OpenStreetMap contributors</p>
+        <div id="district-list"></div>
+        <button id="district-yard" type="button" hidden>Open yard</button>
+      </aside>
+    </div>
 
-    <section class="select-panel panel" id="select-panel" aria-label="Selection">
-      <canvas id="select-portrait" width="160" height="160"></canvas>
-      <div class="select-copy">
-        <b id="select-name">Western Interconnect</b>
-        <p id="select-meta">Box-select crews. Right-click to move or work.</p>
-        <label>HP <span class="bar"><i id="select-bar"></i></span></label>
-        <label>Utilisation <span class="bar"><i id="bar-use"></i></span></label>
-        <label>Queue <span class="bar"><i id="bar-queue"></i></span></label>
-        <div id="garrison" class="garrison"></div>
-        <label id="price-wrap" hidden>kWh price <input id="price-slider" type="range" min="70" max="140" value="100" /></label>
-        <div class="select-actions">
-          <button type="button" id="btn-garrison" hidden>Garrison crews</button>
-          <button type="button" id="btn-lawyer" hidden>Dispatch lawyer</button>
+    <div id="loading">Surveying the land…</div>
+
+    <img class="wordmark" src="assets/brand/zaps-wordmark-only-cream.svg?v=canon-1823" alt="Zaps" />
+
+    <div class="yard-hud">
+      <header class="res-bar" aria-label="Resources">
+        <div class="chips">
+          <div class="chip" title="Capital"><i>💲</i><b id="res-capital">0</b></div>
+          <div class="chip" id="chip-grid" title="Grid MW used / capacity"><i>⚡</i><b id="res-grid">0/2</b></div>
+          <div class="chip" title="Permits"><i>📄</i><b id="res-permits">0</b></div>
+          <div class="chip" title="Copper / Steel"><i>🔩</i><b><span id="res-copper">0</span>/<span id="res-steel">0</span></b></div>
+          <div class="chip" title="Crews idle / total"><i>👷</i><b id="res-crews">0/0</b></div>
         </div>
+        <div class="clock-block">
+          <b id="clock">10:00</b>
+          <button type="button" id="spd-0" title="Pause">❚❚</button>
+          <button type="button" id="spd-1" class="on" title="Normal">1</button>
+          <button type="button" id="spd-2" title="Fast">2</button>
+          <button type="button" id="spd-4" title="Faster">4</button>
+        </div>
+      </header>
+
+      <aside id="city-demand" class="panel" aria-label="City view">
+        <button id="cv-toggle" type="button" aria-expanded="true">Hide</button>
+        <b id="cv-name">Phoenix</b>
+        <p id="cv-line"></p>
+        <p id="cv-built"></p>
+        <div id="cv-depots"></div>
+        <button id="cv-back" type="button">Back to map</button>
+      </aside>
+      <div class="age-cluster panel" id="age-plate">
+        <div class="emblem" id="age-emblem">I</div>
+        <div class="age-copy">
+          <p id="age-name">PILOT AGE</p>
+          <p id="city-name">Phoenix</p>
+        </div>
+        <p id="share">0%</p>
+        <button type="button" id="btn-age">Research</button>
+        <button type="button" id="btn-map" title="World map (M)">Map</button>
       </div>
-    </section>
 
-    <div id="cmd" aria-label="Command card"></div>
-    <div id="notes" aria-label="Notifications"></div>
-    <div id="age-banner" class="age-banner" hidden>FLEET AGE</div>
+      <button type="button" id="btn-idle" title="Idle crew (.)">0</button>
+      <canvas id="minimap" aria-label="Minimap"></canvas>
 
-    <script src="game.js?v=empire-art"></script>
+      <section class="select-panel panel" id="select-panel" aria-label="Selection">
+        <canvas id="select-portrait" width="160" height="160"></canvas>
+        <div class="select-copy">
+          <b id="select-name">Western Interconnect</b>
+          <p id="select-meta">Box-select crews. Right-click to move or work.</p>
+          <label>HP <span class="bar"><i id="select-bar"></i></span></label>
+          <label>Utilisation <span class="bar"><i id="bar-use"></i></span></label>
+          <label>Queue <span class="bar"><i id="bar-queue"></i></span></label>
+          <div id="garrison" class="garrison"></div>
+          <label id="price-wrap" hidden>kWh price <input id="price-slider" type="range" min="70" max="140" value="100" /></label>
+          <div class="select-actions">
+            <button type="button" id="btn-garrison" hidden>Garrison crews</button>
+            <button type="button" id="btn-lawyer" hidden>Dispatch lawyer</button>
+          </div>
+        </div>
+      </section>
+
+      <p id="build-hint">Click a crew truck, press W, then click a pad.</p>
+      <div id="cmd-tip" hidden></div>
+      <div id="cmd" aria-label="Command card"></div>
+      <div id="notes" aria-label="Notifications"></div>
+      <div id="age-banner" class="age-banner" hidden>FLEET AGE</div>
+    </div>
+
+    <script src="game.js?v=empire-map"></script>
+    <script type="module" src="map/boot.js?v=empire-map"></script>
   </body>
 </html>

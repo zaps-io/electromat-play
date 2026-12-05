@@ -3,15 +3,13 @@ import { expect, test } from "@playwright/test";
 test("a crew builds a DC row, traffic pays, and the age advances", async ({ page }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 1600, height: 900 });
-  await page.goto("/");
+  await page.goto("/?yard=1");
   await page.waitForFunction(() => window.__EMPIRE_SMOKE__?.ready);
   await page.waitForTimeout(400);
 
-  const crew = await page.evaluate(() => window.__EMPIRE_SMOKE__.crewScreen());
-  await page.mouse.click(crew.x, crew.y);
+  await page.click("#cmd button[data-build=dc]");
   await expect(page.locator("#select-name")).toHaveText(/Crew/);
-
-  await page.keyboard.press("w");
+  await expect(page.locator("#build-hint")).toContainText(/DC dispenser/);
   const pad = await page.evaluate(() => window.__EMPIRE_SMOKE__.padScreen());
   await page.mouse.click(pad.x, pad.y);
   const raising = await page.evaluate(() =>
@@ -47,4 +45,27 @@ test("a crew builds a DC row, traffic pays, and the age advances", async ({ page
   await expect(page.locator("#age-name")).toHaveText("FLEET AGE");
   await expect(page.locator("#age-banner")).toBeVisible();
   await expect(page.locator("#age-banner")).toHaveText("FLEET AGE");
+});
+
+test("a second Phoenix lot founds its own yard and survives reload", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto("/?yard=1");
+  await page.waitForFunction(() => window.__EMPIRE__?.foundDepot);
+  await page.evaluate(() => window.__EMPIRE_SMOKE__.prepFleet());
+  await page.click("#btn-age");
+  await page.evaluate(() => window.__EMPIRE_SMOKE__.fast(400));
+  const blocked = await page.evaluate(() => window.__EMPIRE__.foundDepot("vegas", "Strip"));
+  expect(blocked.ok).toBe(false);
+  const res = await page.evaluate(() => window.__EMPIRE__.foundDepot("phoenix", "Tempe"));
+  expect(res.ok).toBe(true);
+  expect(res.id).not.toBe("phoenix");
+  const depots = await page.evaluate(() => window.__EMPIRE__.depots("phoenix").map((d) => d.district));
+  expect(depots).toEqual(expect.arrayContaining(["Downtown", "Tempe"]));
+  await page.evaluate((id) => window.__EMPIRE__.enterYard(id), res.id);
+  expect(await page.evaluate(() => window.__EMPIRE__.yardId())).toBe(res.id);
+  expect(await page.evaluate(() => document.body.classList.contains("view-yard"))).toBe(true);
+  await page.reload();
+  await page.waitForFunction(() => window.__EMPIRE__?.depots);
+  const again = await page.evaluate(() => window.__EMPIRE__.depots("phoenix").map((d) => d.district));
+  expect(again).toContain("Tempe");
 });

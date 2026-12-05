@@ -292,6 +292,52 @@
     "y": 430
    },
    "bottom_y": 587
+  },
+  "buildings/power_cabinet": {
+   "file": "buildings/power_cabinet.webp",
+   "w": 360,
+   "h": 424,
+   "source": "OpenAI image API, Zaps Empire art pass Dec 2026",
+   "anchor": {
+    "x": 180,
+    "y": 353
+   },
+   "bottom_y": 353,
+   "game_scale": 2.0
+  },
+  "buildings/bess_container": {
+   "file": "buildings/bess_container.webp",
+   "w": 420,
+   "h": 343,
+   "source": "OpenAI image API, Zaps Empire art pass Dec 2026",
+   "anchor": {
+    "x": 210,
+    "y": 243
+   },
+   "bottom_y": 342
+  },
+  "buildings/lounge_pavilion": {
+   "file": "buildings/lounge_pavilion.webp",
+   "w": 420,
+   "h": 423,
+   "source": "OpenAI image API, Zaps Empire art pass Dec 2026",
+   "anchor": {
+    "x": 210,
+    "y": 307
+   },
+   "bottom_y": 422
+  },
+  "buildings/dc_dispenser": {
+   "file": "buildings/dc_dispenser.webp",
+   "w": 122,
+   "h": 380,
+   "source": "OpenAI image API, Zaps Empire art pass Dec 2026",
+   "anchor": {
+    "x": 61,
+    "y": 369
+   },
+   "bottom_y": 369,
+   "game_scale": 1.7
   }
  }
 }

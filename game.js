@@ -30,14 +30,14 @@
 
   const BUILD = {
     hq: { name: "Site HQ", w: 3, h: 3, age: 0, time: 16, cost: { capital: 80000, permits: 30 } },
-    dc: { name: "DC Charger", w: 1, h: 1, age: 0, time: 8, cost: { capital: 20000, copper: 10 }, mw: 0.3 },
+    dc: { name: "DC dispenser", w: 1, h: 1, age: 0, time: 8, cost: { capital: 20000, copper: 10 }, mw: 0.3 },
     warehouse: { name: "Warehouse", w: 2, h: 2, age: 0, time: 8, cost: { capital: 15000 } },
     market: { name: "Market", w: 2, h: 1, age: 0, time: 8, cost: { capital: 30000 } },
     bess: { name: "BESS", w: 2, h: 1, age: 1, time: 12, cost: { capital: 40000, steel: 20 }, mwAdd: 2 },
     lounge: { name: "Lounge", w: 2, h: 2, age: 1, time: 10, cost: { capital: 25000, copper: 10 } },
     mcs: { name: "MCS Bay", w: 2, h: 3, age: 2, time: 14, cost: { capital: 60000, steel: 30, permits: 10 }, mw: 1 },
     sales: { name: "Sales Depot", w: 2, h: 2, age: 1, time: 12, cost: { capital: 45000, steel: 20 } },
-    substation: { name: "Substation", w: 2, h: 2, age: 1, time: 14, cost: { capital: 70000, steel: 40, permits: 10 }, mwAdd: 5 },
+    substation: { name: "Power cabinet", w: 2, h: 2, age: 1, time: 14, cost: { capital: 70000, steel: 40, permits: 10 }, mwAdd: 5 },
     permit: { name: "Permit Office", w: 1, h: 2, age: 1, time: 10, cost: { capital: 35000, permits: 10 } },
     crew: { name: "Crew", train: "crew", cost: { capital: 15000 } },
     scout: { name: "Scout", train: "scout", cost: { capital: 12000 } },
@@ -130,6 +130,7 @@
     tariff: 1,
     rivalTariff: 1,
     paid: 0,
+    served: 0,
     monthPaid: 0,
     floatCount: 0,
     liveFloats: 0,
@@ -143,6 +144,8 @@
     marquee: null,
     fps: 60,
     shot: null,
+    view: "map",
+    yardCity: null,
     notes: [],
     pings: [],
     nextUndercut: 28,
@@ -214,49 +217,66 @@
   function isBrownout() { return gridUsed() > gridCap() + 0.001; }
 
   function projectCities() {
-    const raw = [
-      ["sacramento", "Sacramento", -121.49, 38.58, 90],
-      ["reno", "Reno", -119.81, 39.53, 70],
-      ["slc", "Salt Lake City", -111.89, 40.76, 110],
-      ["grandjunction", "Grand Junction", -108.55, 39.06, 40],
-      ["denver", "Denver", -104.99, 39.74, 140],
-      ["la", "Los Angeles", -118.24, 34.05, 220],
-      ["vegas", "Las Vegas", -115.14, 36.17, 160],
-      ["stgeorge", "St. George", -113.58, 37.1, 35],
-      ["flagstaff", "Flagstaff", -111.65, 35.2, 55],
-      ["phoenix", "Phoenix", -112.07, 33.45, 150],
-      ["sandiego", "San Diego", -117.16, 32.72, 130],
-      ["tucson", "Tucson", -110.97, 32.22, 80],
-      ["santafe", "Santa Fe", -105.94, 35.69, 45],
-      ["albuquerque", "Albuquerque", -106.65, 35.08, 90],
-      ["elpaso", "El Paso", -106.49, 31.76, 75],
-      ["dallas", "Dallas", -96.8, 32.78, 180],
-    ].map(([id, name, lon, lat, demand]) => ({
-      id, name, demand, loyalty: 1, owner: 0, contest: 0, attacker: 0,
-      col: ((lon + 122.8) / (122.8 - 95.4)) * (COLS - 18) + 9,
-      row: ((41.8 - lat) / (41.8 - 30.4)) * (ROWS - 18) + 9,
-    }));
-    for (let n = 0; n < 12; n++) {
-      for (let i = 0; i < raw.length; i++) {
-        for (let j = i + 1; j < raw.length; j++) {
-          const dx = raw[j].col - raw[i].col;
-          const dy = raw[j].row - raw[i].row;
-          const cheb = Math.max(Math.abs(dx), Math.abs(dy));
-          if (cheb < 9) {
-            const push = (9 - cheb) / 2 + 0.4;
-            const len = Math.hypot(dx, dy) || 1;
-            raw[j].col += (dx / len) * push;
-            raw[j].row += (dy / len) * push;
-            raw[i].col -= (dx / len) * push;
-            raw[i].row -= (dy / len) * push;
-          }
-        }
-      }
-    }
-    for (const c of raw) {
-      c.col = Math.round(clamp(c.col, 6, COLS - 7));
-      c.row = Math.round(clamp(c.row, 6, ROWS - 7));
-      cities.push(c);
+    // Original sixteen stay on the tiles the western board was built around.
+    // Corridor depots sit east of Dallas, one compound each, so founding them
+    // does not slide Phoenix.
+    const placed = [
+      ["sacramento", "Sacramento", 13, 30, 90],
+      ["reno", "Reno", 23, 22, 70],
+      ["slc", "Salt Lake City", 54, 15, 110],
+      ["grandjunction", "Grand Junction", 68, 26, 40],
+      ["denver", "Denver", 83, 22, 140],
+      ["la", "Los Angeles", 28, 56, 220],
+      ["vegas", "Las Vegas", 39, 45, 160],
+      ["stgeorge", "St. George", 49, 36, 35],
+      ["flagstaff", "Flagstaff", 55, 50, 55],
+      ["phoenix", "Phoenix", 53, 59, 150],
+      ["sandiego", "San Diego", 33, 65, 130],
+      ["tucson", "Tucson", 59, 69, 80],
+      ["santafe", "Santa Fe", 81, 44, 45],
+      ["albuquerque", "Albuquerque", 74, 53, 90],
+      ["elpaso", "El Paso", 77, 71, 75],
+      ["dallas", "Dallas", 117, 64, 180],
+      // Extra compounds sit on free tiles. The hex map, not this grid, is their geography.
+      // I-5
+      ["seattle", "Seattle", 8, 8, 150],
+      ["portland", "Portland", 18, 8, 120],
+      ["sanfrancisco", "San Francisco", 28, 8, 160],
+      ["bakersfield", "Bakersfield", 98, 8, 70],
+      ["fresno", "Fresno", 108, 8, 90],
+      // I-80
+      ["omaha", "Omaha", 118, 8, 80],
+      ["desmoines", "Des Moines", 68, 8, 70],
+      ["chicago", "Chicago", 78, 8, 220],
+      ["toledo", "Toledo", 88, 8, 60],
+      ["cleveland", "Cleveland", 98, 18, 90],
+      // I-40
+      ["amarillo", "Amarillo", 108, 18, 40],
+      ["oklahomacity", "Oklahoma City", 118, 18, 110],
+      ["littlerock", "Little Rock", 98, 28, 70],
+      ["memphis", "Memphis", 108, 28, 100],
+      ["nashville", "Nashville", 118, 28, 120],
+      ["knoxville", "Knoxville", 98, 38, 80],
+      // I-10
+      ["sanantonio", "San Antonio", 108, 38, 140],
+      ["houston", "Houston", 118, 38, 200],
+      ["batonrouge", "Baton Rouge", 98, 48, 80],
+      ["neworleans", "New Orleans", 108, 48, 90],
+      ["jacksonville", "Jacksonville", 118, 48, 120],
+      // I-95
+      ["miami", "Miami", 8, 78, 180],
+      ["savannah", "Savannah", 18, 78, 50],
+      ["richmond", "Richmond", 28, 78, 90],
+      ["washington", "Washington", 98, 58, 180],
+      ["baltimore", "Baltimore", 8, 68, 140],
+      ["philadelphia", "Philadelphia", 18, 68, 180],
+      ["newyork", "New York", 88, 78, 240],
+      ["boston", "Boston", 98, 78, 160],
+    ];
+    for (const [id, name, col, row, demand] of placed) {
+      cities.push({
+        id, name, demand, loyalty: 1, owner: 0, contest: 0, attacker: 0, col, row,
+      });
     }
   }
 
@@ -329,6 +349,13 @@
       ["vegas", "flagstaff"], ["flagstaff", "phoenix"], ["phoenix", "tucson"], ["phoenix", "la"],
       ["flagstaff", "albuquerque"], ["albuquerque", "santafe"], ["santafe", "denver"],
       ["albuquerque", "elpaso"], ["tucson", "elpaso"], ["elpaso", "dallas"],
+      ["seattle", "portland"], ["portland", "sanfrancisco"], ["sanfrancisco", "bakersfield"], ["bakersfield", "fresno"],
+      ["omaha", "desmoines"], ["desmoines", "chicago"], ["chicago", "toledo"], ["toledo", "cleveland"],
+      ["amarillo", "oklahomacity"], ["oklahomacity", "littlerock"], ["littlerock", "memphis"], ["memphis", "nashville"], ["nashville", "knoxville"],
+      ["sanantonio", "houston"], ["houston", "batonrouge"], ["batonrouge", "neworleans"], ["neworleans", "jacksonville"],
+      ["miami", "savannah"], ["savannah", "richmond"], ["richmond", "washington"], ["washington", "baltimore"],
+      ["baltimore", "philadelphia"], ["philadelphia", "newyork"], ["newyork", "boston"],
+      ["fresno", "omaha"], ["knoxville", "jacksonville"],
     ];
     for (const [a, b] of links) {
       lineTiles(byId[a], byId[b], (c, r) => {
@@ -340,7 +367,11 @@
   }
 
   function setPlotOwner(city, factionId) {
+    if (!city || factionId == null) return false;
+    // Rival depots never become the player's. Open corridors can still be founded.
+    if (factionId === FACTION.zaps && (city.lockedRival || (city.owner && city.owner !== FACTION.zaps))) return false;
     city.owner = factionId;
+    if (factionId !== FACTION.zaps) city.lockedRival = true;
     const ci = cities.indexOf(city);
     for (let r = city.row - 3; r <= city.row + 3; r++) {
       for (let c = city.col - 3; c <= city.col + 3; c++) {
@@ -349,6 +380,7 @@
     }
     landDirty = true;
     miniDirty = true;
+    return true;
   }
 
   function phx() { return cities.find((c) => c.id === "phoenix"); }
@@ -517,8 +549,25 @@
     fogDirty = true;
   }
 
+  window.addEventListener("empire-art-ready", () => { landDirty = true; });
+
+  function frameYard(city) {
+    if (!city) return;
+    const dock = Math.min(200, viewH() * 0.26);
+    const padL = 280;
+    const padR = 308;
+    const padT = 132;
+    const padB = dock + 52;
+    const availW = Math.max(240, viewW() - padL - padR);
+    const availH = Math.max(180, viewH() - padT - padB);
+    camera.zoom = clamp(Math.min(availW / 500, availH / 280), 0.85, 3.2);
+    const p = iso(city.col, city.row + 0.2);
+    camera.x = padL + availW / 2 - p.x * camera.zoom;
+    camera.y = padT + availH / 2 - p.y * camera.zoom + 36;
+    clampCamera();
+  }
   function focus(col, row, zoom, lift = 0) {
-    camera.zoom = clamp(zoom, 0.32, 1.85);
+    camera.zoom = clamp(zoom, 0.32, 3.2);
     const p = iso(col, row);
     camera.x = viewW() / 2 - p.x * camera.zoom;
     camera.y = viewH() / 2 - p.y * camera.zoom - lift;
@@ -551,13 +600,37 @@
   function inPlot(ent, city) { return Math.abs(ent.col - city.col) <= 3.4 && Math.abs(ent.row - city.row) <= 3.4; }
   function selectedCrews() { return units.filter((u) => selection.has(u.id) && u.faction === FACTION.zaps && u.kind === "crew" && !u.garrison); }
 
+  function ensureCrew() {
+    const have = selectedCrews();
+    if (have.length) return have;
+    const idle = idleCrews();
+    const pick = idle[0] || crewsOf(FACTION.zaps).find((u) => !u.garrison);
+    if (!pick) return [];
+    selection.clear();
+    selection.add(pick.id);
+    return [pick];
+  }
+
   function placeBuilding(kind, col, row) {
     const spec = BUILD[kind];
     if (!spec || spec.train) return false;
-    if (!fits(kind, col, row, FACTION.zaps)) return false;
-    if (!canAfford(spec.cost)) return false;
-    const crews = selectedCrews();
-    if (!crews.length) return false;
+    const crews = ensureCrew();
+    if (!crews.length) {
+      notify("No idle crew. Train one from the build bar.", "info", col, row);
+      return false;
+    }
+    if (spec.age != null && state.age < spec.age) {
+      notify(`${spec.name} unlocks in ${AGES[spec.age].name}`, "info", col, row);
+      return false;
+    }
+    if (!canAfford(spec.cost)) {
+      notify(`Not enough resources for ${spec.name}`, "info", col, row);
+      return false;
+    }
+    if (!fits(kind, col, row, FACTION.zaps)) {
+      notify("Click an empty pad inside your station fence", "info", col, row);
+      return false;
+    }
     payCost(spec.cost);
     const b = makeBuilding(kind, col, row, FACTION.zaps, 0);
     buildings.push(b);
@@ -565,6 +638,7 @@
       crew.job = { type: "build", id: b.id, c: col + spec.w + 0.35, r: row + spec.h * 0.45 + i * 0.4 };
     });
     state.build = null;
+    notify(`${spec.name} started`, "info", col, row);
     return true;
   }
 
@@ -604,7 +678,7 @@
         q.push({ c, r });
       }
     }
-    if (!found) return [{ c: toC, r: toR }];
+    if (!found) return null;
     const path = [];
     let n = goal;
     while (n) {
@@ -662,7 +736,7 @@
     }
     const destC = queueing ? stallC : stallC;
     const destR = queueing ? stallR + 1.2 + queued * 0.65 : stallR;
-    const path = from ? route(from.c, from.r, destC, destR) : [{ c: destC, r: destR }];
+    const path = (from && route(from.c, from.r, destC, destR)) || [{ c: from ? from.c : destC, r: from ? from.r : destR }, { c: destC, r: destR }];
     vehicles.push({
       id: "v" + (++seq), kind, buildingId: building.id, fare: 0,
       col: path[0].c, row: path[0].r, facing: 1,
@@ -713,6 +787,7 @@
     state.res.capital += n;
     state.paid += n;
     state.monthPaid += n;
+    state.served += 1;
     state.floatCount += 1;
     if (!state.shot) spawnFloat(v.col, v.row, `+$${n}`);
   }
@@ -757,7 +832,7 @@
     const sub = buildings.some((b) => b.kind === "substation" && b.faction === FACTION.zaps && b.done);
     const lounge = buildings.some((b) => b.kind === "lounge" && b.faction === FACTION.zaps && b.done);
     const owned = cities.filter((c) => c.owner === FACTION.zaps).length;
-    if (!sub) return "Need Substation";
+    if (!sub) return "Need a power cabinet";
     if (!lounge) return "Need Lounge";
     if (owned < 2) return "Need 2 cities";
     if (!canAfford(next.cost)) return "Need resources";
@@ -880,12 +955,16 @@
       const attackers = units.filter((u) => !u.garrison && u.faction !== city.owner && inPlot(u, city));
       const defenders = units.filter((u) => !u.garrison && u.faction === city.owner && inPlot(u, city));
       if (attackers.length && !defenders.length) {
-        city.contest = Math.min(1, city.contest + dt / 12);
-        city.attacker = attackers[0].faction;
-        if (city.contest >= 1) {
-          setPlotOwner(city, attackers[0].faction);
+        const next = attackers[0].faction;
+        if (next === FACTION.zaps && city.lockedRival) {
           city.contest = 0;
-          notify(`${FACTION_NAME[attackers[0].faction]} took ${city.name}`, "attack", city.col, city.row);
+        } else {
+          city.contest = Math.min(1, city.contest + dt / 12);
+          city.attacker = next;
+          if (city.contest >= 1 && setPlotOwner(city, next)) {
+            city.contest = 0;
+            notify(`${FACTION_NAME[next]} took ${city.name}`, "attack", city.col, city.row);
+          } else if (city.contest >= 1) city.contest = 0;
         }
       } else if (city.contest > 0) city.contest = Math.max(0, city.contest - dt / 9);
     }
@@ -1000,6 +1079,7 @@
     }
     if (!dest) return false;
     const path = route(fromCity.col, fromCity.row, dest.col, dest.row);
+    if (!path || path.length < 2) return false;
     const eta = Math.max(18, path.length * 1.6);
     convoys.push({
       id: "c" + (++seq), faction, col: path[0].c, row: path[0].r,
@@ -1052,6 +1132,7 @@
   }
 
   function doPan(dt) {
+    if (state.view !== "yard") return;
     const panSpeed = 780 * dt;
     if (keys["arrowleft"]) camera.x += panSpeed;
     if (keys["arrowright"]) camera.x -= panSpeed;
@@ -1069,11 +1150,11 @@
 
   const SPRITE_KIND = {
     hq: "buildings/site_hq",
-    dc: "buildings/dc_canopy",
+    dc: "buildings/dc_dispenser",
     mcs: "buildings/mcs_gantry",
-    bess: "buildings/bess",
-    substation: "buildings/substation",
-    lounge: "buildings/lounge",
+    bess: "buildings/bess_container",
+    substation: "buildings/power_cabinet",
+    lounge: "buildings/lounge_pavilion",
     market: "buildings/solar_carport",
     warehouse: "buildings/crew_depot",
     sales: "buildings/crew_depot",
@@ -1275,13 +1356,13 @@
     const n2 = hash(c + 17, r * 3 + 5);
     const plot = plotOf[idx(c, r)];
     let pal = {
-      [DESERT]: [[196, 164, 116], [214, 184, 136], [176, 142, 96]],
-      [SCRUB]: [[112, 124, 78], [86, 102, 64], [138, 142, 88]],
-      [VALLEY]: [[78, 118, 70], [102, 142, 78], [64, 96, 58]],
-      [MOUNTAIN]: [[122, 116, 110], [96, 92, 88], [148, 144, 138]],
-      [WATER]: [[42, 104, 146], [30, 82, 122], [58, 128, 168]],
-      [GRAVEL]: [[168, 142, 108], [186, 158, 122], [150, 126, 96]],
-      [ROAD]: [[58, 56, 62], [48, 46, 52], [72, 68, 64]],
+      [DESERT]: [[196, 164, 92], [214, 184, 108], [168, 138, 74]],
+      [SCRUB]: [[118, 140, 68], [92, 118, 58], [146, 158, 78]],
+      [VALLEY]: [[78, 128, 62], [104, 148, 70], [62, 108, 50]],
+      [MOUNTAIN]: [[176, 172, 156], [148, 144, 130], [204, 206, 196]],
+      [WATER]: [[24, 74, 118], [16, 52, 92], [40, 112, 158]],
+      [GRAVEL]: [[188, 170, 114], [206, 188, 130], [164, 146, 94]],
+      [ROAD]: [[132, 112, 74], [112, 94, 62], [156, 136, 92]],
     }[b];
     if (plot >= 0 && cities[plot].owner === FACTION.zaps && (b === GRAVEL || b === ROAD)) {
       if (state.age >= 2) pal = [[168, 164, 156], [184, 180, 172], [150, 146, 140]];
@@ -1406,6 +1487,14 @@
       const g = landCanvas.getContext("2d");
       g.setTransform(1, 0, 0, 1, -ORIGIN_X, -ORIGIN_Y);
       g.clearRect(ORIGIN_X, ORIGIN_Y, MAP_W, MAP_H);
+      const ground = window.__ART_SLOTS__?.get?.("yardGround");
+      let groundPat = null;
+      if (ground) {
+        groundPat = g.createPattern(ground, "repeat");
+        // Map texture space onto the iso plane: 7 tiles per repeat.
+        const k = 1 / (ground.naturalWidth || 512) * 7;
+        groundPat?.setTransform?.(new DOMMatrix([k * TW / 2, k * TH / 2, -k * TW / 2, k * TH / 2, 0, 0]));
+      }
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           const pts = tilePoly(c, r);
@@ -1417,6 +1506,17 @@
           g.strokeStyle = fill;
           g.stroke();
           speckleTile(g, c, r);
+          if (groundPat && plotOf[idx(c, r)] >= 0 && cities[plotOf[idx(c, r)]].owner === FACTION.zaps
+              && (biome[idx(c, r)] === GRAVEL || biome[idx(c, r)] === ROAD)) {
+            g.save();
+            poly(g, pts);
+            g.clip();
+            g.globalCompositeOperation = "overlay";
+            g.globalAlpha = state.age >= 1 ? 0.75 : 0.45;
+            g.fillStyle = groundPat;
+            g.fillRect(pts[0].x - TW, pts[0].y - TH, TW * 2, TH * 2);
+            g.restore();
+          }
           blendEdges(g, c, r);
           const o = owner[idx(c, r)];
           if (o) {
@@ -1485,7 +1585,7 @@
           const v = vis[idx(c, r)];
           if (v === 2) continue;
           poly(g, tilePoly(c, r));
-          g.fillStyle = v === 0 ? "rgba(62,44,28,0.9)" : "rgba(62,44,28,0.28)";
+          g.fillStyle = v === 0 ? "rgba(14,24,36,0.88)" : "rgba(18,32,48,0.28)";
           g.fill();
         }
       }
@@ -1500,13 +1600,13 @@
         for (let c = 0; c < COLS; c++) {
           const o = owner[idx(c, r)];
           const b = biome[idx(c, r)];
-          let col = [120, 132, 86];
-          if (b === DESERT) col = [176, 146, 96];
-          else if (b === MOUNTAIN) col = [120, 116, 112];
-          else if (b === WATER) col = [40, 100, 150];
-          else if (b === ROAD) col = [70, 64, 58];
-          else if (b === GRAVEL) col = [150, 126, 96];
-          else if (b === VALLEY) col = [70, 120, 68];
+          let col = [118, 140, 68];
+          if (b === DESERT) col = [196, 164, 92];
+          else if (b === MOUNTAIN) col = [176, 172, 156];
+          else if (b === WATER) col = [24, 74, 118];
+          else if (b === ROAD) col = [132, 112, 74];
+          else if (b === GRAVEL) col = [188, 170, 114];
+          else if (b === VALLEY) col = [78, 128, 62];
           if (o && dot[o]) col = col.map((v, i) => v * 0.4 + dot[o][i] * 0.6);
           const p = (r * COLS + c) * 4;
           img.data[p] = col[0];
@@ -2270,7 +2370,7 @@
     el.hidden = false;
     el.textContent = text;
     el.classList.toggle("hold", state.holdBanner);
-    if (!state.holdBanner) setTimeout(() => { if (!state.holdBanner) el.hidden = true; }, 2800);
+    if (!state.holdBanner) setTimeout(() => { if (!state.holdBanner) el.hidden = true; }, 1600);
   }
 
   function focusCity() {
@@ -2380,7 +2480,7 @@
     }
     $("age-name").textContent = AGES[state.age].name;
     $("age-emblem").textContent = AGES[state.age].numeral;
-    const city = focusCity();
+    const city = state.view === "yard" && state.yardCity ? state.yardCity : focusCity();
     $("city-name").textContent = city ? city.name : "West";
     $("share").textContent = `${sharePct()}%`;
     const gate = ageGate();
@@ -2388,6 +2488,8 @@
     const next = AGES[state.age + 1];
     ageBtn.disabled = !!gate;
     ageBtn.textContent = gate || (next ? `Research ${next.name.replace(" AGE", "")}` : "Final age");
+    const hint = $("build-hint");
+    if (hint) hint.textContent = buildHint();
     const idleBtn = $("btn-idle");
     idleBtn.textContent = String(idle);
     idleBtn.classList.toggle("hot", idle > 0);
@@ -2397,9 +2499,10 @@
       const locked = spec.age != null && state.age < spec.age;
       const poor = !canAfford(spec.cost);
       const full = spec.train && popUsed() >= popCap();
-      btn.disabled = locked || poor || full;
+      btn.disabled = false;
       btn.classList.toggle("locked", locked);
       btn.classList.toggle("poor", poor || full);
+      btn.setAttribute("aria-disabled", String(locked || poor || full));
       btn.classList.toggle("armed", state.build === btn.dataset.build);
     }
     const selected = [...selection].map((id) => units.find((u) => u.id === id) || buildings.find((b) => b.id === id)).filter(Boolean);
@@ -2461,6 +2564,19 @@
     renderNotes();
   }
 
+  function showCmdTip(btn) {
+    const tip = $("cmd-tip");
+    if (!tip) return;
+    const spec = BUILD[btn.dataset.build];
+    if (!spec) return;
+    const key = (btn.querySelector("kbd") || {}).textContent || "";
+    const why = blockReason(spec);
+    tip.innerHTML = `<b>${spec.name}</b> · ${key}<br>${costTitle(spec)}<br>${why || (spec.train ? "Click to train." : "Click, then click an empty pad. Right-click cancels.")}`;
+    tip.hidden = false;
+    const r = btn.getBoundingClientRect();
+    tip.style.left = Math.max(8, r.left - 200) + "px";
+    tip.style.top = Math.max(8, r.top - 78) + "px";
+  }
   function cardSlots() { return CARD_PAGES[state.cardPage]; }
   function costTitle(spec) {
     const bits = [];
@@ -2475,6 +2591,23 @@
     if (spec.age) bits.push(AGES[spec.age].name);
     return `${spec.name} — ${bits.join(" · ") || "ready"}`;
   }
+  function blockReason(spec) {
+    if (!spec) return "";
+    if (spec.age != null && state.age < spec.age) return `Unlocks in ${AGES[spec.age].name}.`;
+    if (spec.train && popUsed() >= popCap()) return "Crew cap is full.";
+    if (!canAfford(spec.cost)) return `Need ${costTitle(spec).replace(`${spec.name} — `, "")}.`;
+    return "";
+  }
+  function shortCost(spec) {
+    if (!spec.cost) return spec.train ? "Train" : "";
+    const bits = [];
+    for (const [k, v] of Object.entries(spec.cost)) {
+      if (k === "capital") bits.push(money(v));
+      else if (k === "permits") bits.push(`${v} permits`);
+      else bits.push(`${v} ${k}`);
+    }
+    return bits.join(" · ");
+  }
   function buildCard() {
     const root = $("cmd");
     root.innerHTML = "";
@@ -2483,13 +2616,18 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.dataset.build = id;
-      btn.innerHTML = `<kbd>${HOTKEYS[i].toUpperCase()}</kbd>${ICONS[id] || ""}<span>${spec.name}</span>`;
-      btn.title = costTitle(spec);
+      btn.innerHTML = `<kbd>${HOTKEYS[i].toUpperCase()}</kbd>${ICONS[id] || ""}<span class="nm">${spec.name}</span><em>${shortCost(spec)}</em>`;
+      btn.addEventListener("pointerenter", () => showCmdTip(btn));
+      btn.addEventListener("pointerleave", () => { const tip = $("cmd-tip"); if (tip) tip.hidden = true; });
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (btn.disabled) return;
+        const why = blockReason(spec);
+        if (why) { notify(why, "info", (state.yardCity || phx()).col, (state.yardCity || phx()).row); return; }
         if (spec.train) train(spec.train);
-        else state.build = state.build === id ? null : id;
+        else {
+          ensureCrew();
+          state.build = state.build === id ? null : id;
+        }
         syncHud();
       });
       root.appendChild(btn);
@@ -2575,10 +2713,13 @@
 
   function bind() {
     window.addEventListener("resize", resize);
+    window.addEventListener("pagehide", saveDepots);
     window.addEventListener("keydown", (e) => {
       if (e.target && e.target.matches && e.target.matches("input, textarea")) return;
-      keys[e.key.toLowerCase()] = true;
       const k = e.key.toLowerCase();
+      if (state.view !== "yard") return;
+      keys[k] = true;
+      if (k === "m") { e.preventDefault(); leaveYard(); return; }
       if (k === "tab") {
         e.preventDefault();
         state.cardPage = state.cardPage ? 0 : 1;
@@ -2594,10 +2735,10 @@
         const id = cardSlots()[slot];
         const spec = BUILD[id];
         const locked = spec.age != null && state.age < spec.age;
-        if (!locked && canAfford(spec.cost)) {
-          if (spec.train) train(spec.train);
-          else state.build = state.build === id ? null : id;
-        }
+        if (locked) notify(`${spec.name} unlocks in ${AGES[spec.age].name}`, "info", (state.yardCity || phx()).col, (state.yardCity || phx()).row);
+        else if (!canAfford(spec.cost)) notify(`Not enough resources for ${spec.name}`, "info", (state.yardCity || phx()).col, (state.yardCity || phx()).row);
+        else if (spec.train) train(spec.train);
+        else state.build = state.build === id ? null : id;
       }
       if (k === ".") { e.preventDefault(); cycleIdle(); }
       if (k === "escape") state.build = null;
@@ -2662,7 +2803,7 @@
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       const before = screenToWorld(e.clientX, e.clientY);
-      camera.zoom = clamp(camera.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), 0.32, 1.85);
+      camera.zoom = clamp(camera.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), 0.32, 3.2);
       const p = iso(before.col, before.row);
       camera.x = e.clientX - p.x * camera.zoom;
       camera.y = e.clientY - p.y * camera.zoom;
@@ -2672,6 +2813,7 @@
       const rect = mini.getBoundingClientRect();
       focus(((e.clientX - rect.left) / rect.width) * COLS, ((e.clientY - rect.top) / rect.height) * ROWS, Math.max(camera.zoom, 0.7));
     });
+    $("btn-map").addEventListener("click", (e) => { e.stopPropagation(); leaveYard(); });
     $("btn-age").addEventListener("click", () => {
       if (ageGate()) return;
       const next = AGES[state.age + 1];
@@ -2703,7 +2845,8 @@
   function resize() {
     canvas.width = Math.max(1, canvas.clientWidth);
     canvas.height = Math.max(1, canvas.clientHeight);
-    if (state.shot) frameShot(state.shot);
+    if (state.view === "yard" && state.yardCity) frameYard(state.yardCity);
+    else if (state.shot) frameShot(state.shot);
   }
 
   function parkVehicle(kind, col, row, phase, extra) {
@@ -2919,6 +3062,236 @@
     };
   }
 
+  function kitCounts(id) {
+    const counts = { dc: 0, mcs: 0, bess: 0, lounge: 0, market: 0, hq: 0 };
+    for (const b of buildings) {
+      const city = cityOf(b);
+      if (!city || city.id !== id) continue;
+      if (counts[b.kind] != null) counts[b.kind] += 1;
+    }
+    return counts;
+  }
+
+  function canFound(id) {
+    const city = cities.find((c) => c.id === id);
+    if (!city || city.lockedRival || (city.owner && city.owner !== FACTION.zaps)) return { ok: false, reason: "Rival stations stay theirs." };
+    if (city.owner === FACTION.zaps) return { ok: false, reason: "This station is already yours." };
+    if (state.age < 1) return { ok: false, reason: "Research Fleet first: 4 DC dispensers and a warehouse." };
+    const cost = BUILD.hq.cost;
+    if ((state.res.capital || 0) < (cost.capital || 0)) return { ok: false, reason: `Need ${money(cost.capital)} to found a station.` };
+    if ((state.res.permits || 0) < (cost.permits || 0)) return { ok: false, reason: `Need ${cost.permits} permits (you have ${Math.floor(state.res.permits)}).` };
+    return { ok: true, reason: "Fleet age is open. Founding costs $80K and 30 permits." };
+  }
+
+  function buildHint() {
+    if (state.build) {
+      const spec = BUILD[state.build];
+      return `${spec.name} follows the cursor. Click a pad inside the fence. Right-click or Esc cancels.`;
+    }
+    const dc = buildings.filter((b) => b.kind === "dc" && b.faction === FACTION.zaps && b.done).length;
+    const wh = buildings.some((b) => b.kind === "warehouse" && b.faction === FACTION.zaps && b.done);
+    const yard = state.yardCity;
+    if (yard && yard.metro) {
+      const here = buildings.filter((b) => b.kind === "dc" && cityOf(b) && cityOf(b).id === yard.id).length;
+      if (here < 3) return "This yard starts with a site HQ and one DC dispenser. Click DC dispenser, then a pad. A power cabinet feeds the row.";
+    }
+    if (state.age < 1) {
+      if (dc < 4) return `Click DC dispenser in the build bar (${dc}/4), then click a pad. A crew is sent for you.`;
+      if (!wh) return "Click Warehouse in the build bar, then click a pad. Fleet needs it.";
+      return "Click Research Fleet. That unlocks the battery, lounge, power cabinet, and new stations.";
+    }
+    return "Click a kit in the build bar, then click a pad. Right-click cancels.";
+  }
+
+  function metroKey(city) { return city.metro || city.id; }
+  function depotsOf(parentId) {
+    return cities.filter((c) => metroKey(c) === parentId && c.owner === FACTION.zaps);
+  }
+  function findPad() {
+    const bands = [
+      [62, 80, 12, 100],
+      [8, ROWS - 10, 8, COLS - 10],
+    ];
+    for (const [r0, r1, c0, c1] of bands) {
+      for (let r = r0; r < r1; r += 4) {
+        for (let c = c0; c < c1; c += 4) {
+          let blocked = false;
+          for (const city of cities) {
+            if (Math.max(Math.abs(city.col - c), Math.abs(city.row - r)) < 10) { blocked = true; break; }
+          }
+          if (blocked) continue;
+          let busy = false;
+          for (let dr = -3; dr <= 3 && !busy; dr++) {
+            for (let dc = -3; dc <= 3; dc++) {
+              if (!inside(c + dc, r + dr)) { busy = true; break; }
+              if (plotOf[idx(c + dc, r + dr)] >= 0) { busy = true; break; }
+            }
+          }
+          if (!busy) return { col: c, row: r };
+        }
+      }
+    }
+    return null;
+  }
+  function claimPlot(city) {
+    const ci = cities.indexOf(city);
+    for (let r = city.row - 3; r <= city.row + 3; r++) {
+      for (let c = city.col - 3; c <= city.col + 3; c++) {
+        if (!inside(c, r)) continue;
+        const cur = plotOf[idx(c, r)];
+        if (cur >= 0 && cur !== ci) continue;
+        plotOf[idx(c, r)] = ci;
+        if (biome[idx(c, r)] !== WATER) biome[idx(c, r)] = GRAVEL;
+      }
+    }
+  }
+  function settleYard(city) {
+    const reach = 18;
+    for (let r = city.row - reach; r <= city.row + reach; r++) {
+      for (let c = city.col - reach; c <= city.col + reach; c++) {
+        if (!inside(c, r)) continue;
+        const i = idx(c, r);
+        const owned = plotOf[i];
+        if (owned >= 0 && cities[owned] && cities[owned] !== city) continue;
+        if (biome[i] === WATER || road[i] === 2) continue;
+        const ring = Math.max(Math.abs(c - city.col), Math.abs(r - city.row));
+        if (ring <= 3) continue;
+        if (biome[i] === MOUNTAIN || biome[i] === DESERT) biome[i] = SCRUB;
+        if (ring <= 16 && (c % 5 === 0 || r % 5 === 0)) {
+          biome[i] = ROAD;
+          road[i] = 1;
+        }
+      }
+    }
+    landDirty = true;
+    miniDirty = true;
+    fogDirty = true;
+  }
+  function saveDepots() {
+    try {
+      const extra = cities.filter((c) => c.metro).map((c) => ({
+        id: c.id, name: c.name, metro: c.metro, district: c.district, demand: c.demand,
+        col: c.col, row: c.row, owner: c.owner || 0,
+      }));
+      const built = [];
+      for (const b of buildings) {
+        const city = cityOf(b);
+        if (!city || !city.metro) continue;
+        built.push({ cityId: city.id, kind: b.kind, col: b.col, row: b.row, faction: b.faction, progress: b.progress });
+      }
+      localStorage.setItem("zaps-depots-v1", JSON.stringify({ cities: extra, buildings: built }));
+    } catch { /* private mode */ }
+  }
+  function loadDepots() {
+    let data = null;
+    try { data = JSON.parse(localStorage.getItem("zaps-depots-v1") || "null"); } catch { data = null; }
+    if (!data || !Array.isArray(data.cities)) return;
+    for (const rec of data.cities) {
+      if (!rec || !rec.id || cities.some((c) => c.id === rec.id)) continue;
+      const parent = cities.find((c) => c.id === rec.metro);
+      if (!parent || parent.lockedRival || parent.owner !== FACTION.zaps) continue;
+      cities.push({
+        id: rec.id, name: rec.name, metro: rec.metro, district: rec.district,
+        demand: rec.demand || parent.demand, loyalty: 1, owner: 0, contest: 0, attacker: 0,
+        col: rec.col, row: rec.row,
+      });
+      const city = cities[cities.length - 1];
+      claimPlot(city);
+      settleYard(city);
+      setPlotOwner(city, FACTION.zaps);
+      if (!units.some((u) => u.faction === FACTION.zaps && cityOf(u) && cityOf(u).id === city.id)) {
+        units.push(makeUnit("crew", FACTION.zaps, city.col + 0.4, city.row + 1.6));
+      }
+    }
+    for (const b of data.buildings || []) {
+      const city = cities.find((c) => c.id === b.cityId);
+      if (!city || !city.metro) continue;
+      if (buildings.some((have) => have.kind === b.kind && have.col === b.col && have.row === b.row)) continue;
+      buildings.push(makeBuilding(b.kind, b.col, b.row, b.faction || FACTION.zaps, b.progress ?? 1));
+    }
+  }
+  function foundDepot(parentId, districtName) {
+    const parent = cities.find((c) => c.id === parentId);
+    if (!parent) return { ok: false, reason: "Unknown metro." };
+    if (parent.lockedRival || (parent.owner && parent.owner !== FACTION.zaps)) {
+      return { ok: false, reason: "Rival stations stay theirs." };
+    }
+    if (parent.owner !== FACTION.zaps) return foundSite(parentId);
+    if (state.age < 1) return { ok: false, reason: "Research Fleet first: 4 DC dispensers and a warehouse." };
+    const label = String(districtName || "Lot").slice(0, 32);
+    const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "lot";
+    const id = `${parentId}--${slug}`;
+    const existing = cities.find((c) => c.id === id);
+    if (existing && existing.owner === FACTION.zaps) return { ok: true, id, reason: "That lot already has a depot." };
+    const cost = BUILD.hq.cost;
+    if ((state.res.capital || 0) < (cost.capital || 0)) return { ok: false, reason: `Need ${money(cost.capital)} to found a station.` };
+    if ((state.res.permits || 0) < (cost.permits || 0)) return { ok: false, reason: `Need ${cost.permits} permits (you have ${Math.floor(state.res.permits)}).` };
+    const spot = findPad();
+    if (!spot) return { ok: false, reason: "No open ground for another yard." };
+    payCost(cost);
+    cities.push({
+      id, name: `${parent.name} · ${label}`, metro: parentId, district: label,
+      demand: Math.max(20, Math.round((parent.demand || 80) * 0.65)),
+      loyalty: 1, owner: 0, contest: 0, attacker: 0, col: spot.col, row: spot.row,
+    });
+    const city = cities[cities.length - 1];
+    claimPlot(city);
+    settleYard(city);
+    if (!setPlotOwner(city, FACTION.zaps)) return { ok: false, reason: "Rival stations stay theirs." };
+    buildings.push(makeBuilding("hq", city.col - 3, city.row - 3, FACTION.zaps, 1));
+    buildings.push(makeBuilding("dc", city.col + 1, city.row + 1, FACTION.zaps, 1));
+    units.push(makeUnit("crew", FACTION.zaps, city.col + 0.4, city.row + 1.6));
+    revealDisk(city.col, city.row, 16, 2);
+    notify(`Depot founded in ${label}`, "info", city.col, city.row);
+    saveDepots();
+    syncHud();
+    return { ok: true, id, reason: "" };
+  }
+  function foundSite(id) {
+    const gate = canFound(id);
+    if (!gate.ok) return gate;
+    const city = cities.find((c) => c.id === id);
+    payCost(BUILD.hq.cost);
+    if (!setPlotOwner(city, FACTION.zaps)) return { ok: false, reason: "Rival sites never become Zaps." };
+    if (!buildings.some((b) => b.kind === "hq" && cityOf(b) && cityOf(b).id === city.id)) {
+      buildings.push(makeBuilding("hq", city.col - 3, city.row - 3, FACTION.zaps, 1));
+    }
+    if (!units.some((u) => u.faction === FACTION.zaps && !u.garrison && cityOf(u) && cityOf(u).id === city.id)) {
+      units.push(makeUnit("crew", FACTION.zaps, city.col + 0.4, city.row + 1.6));
+    }
+    revealDisk(city.col, city.row, 16, 2);
+    notify(`Depot founded in ${city.name}`, "info", city.col, city.row);
+    syncHud();
+    return { ok: true, reason: "" };
+  }
+
+  function syncViewClass() {
+    document.body.classList.toggle("view-map", state.view === "map");
+    document.body.classList.toggle("view-yard", state.view === "yard");
+  }
+
+  function enterYard(id) {
+    const city = (id && cities.find((c) => c.id === id)) || state.yardCity || phx();
+    if (!city || city.owner !== FACTION.zaps) return false;
+    state.yardCity = city;
+    state.view = "yard";
+    state.build = null;
+    syncViewClass();
+    $("city-name").textContent = city.name;
+    frameYard(city);
+    window.dispatchEvent(new Event("empire-view"));
+    syncHud();
+    return true;
+  }
+
+  function leaveYard() {
+    state.view = "map";
+    state.build = null;
+    syncViewClass();
+    window.dispatchEvent(new Event("empire-view"));
+    syncHud();
+  }
+
   function boot() {
     buildTerrain();
     const params = new URLSearchParams(location.search);
@@ -2932,8 +3305,13 @@
     }
     buildCard();
     bind();
+    loadDepots();
     resize();
-    if (!shot) focus(phx().col, phx().row + 0.8, 1.02, 80);
+    state.yardCity = phx();
+    state.view = document.body.classList.contains("view-yard") ? "yard" : "map";
+    syncViewClass();
+    if (!shot && state.view === "yard") frameYard(phx());
+    else if (!shot) focus(phx().col, phx().row + 0.8, 1.02, 80);
     if (shot === "age") showBanner("FLEET AGE");
     if (shot === "traffic") {
       const pay = vehicles.find((v) => v.phase === "pay");
@@ -2965,6 +3343,40 @@
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+    window.__EMPIRE__ = {
+      view: () => state.view,
+      yardId: () => state.yardCity && state.yardCity.id,
+      cities: () => cities.map((c) => ({
+        id: c.id, name: c.name, owner: c.owner || 0, lockedRival: !!c.lockedRival,
+        metro: c.metro || "", district: c.district || "",
+      })),
+      depots: (parentId) => depotsOf(parentId).map((c) => ({
+        id: c.id, name: c.name, district: c.district || "Downtown", metro: metroKey(c),
+      })),
+      foundDepot: (parentId, districtName) => foundDepot(parentId, districtName),
+      kits: (id) => kitCounts(id),
+      resources: () => ({
+        capital: state.res.capital,
+        permits: state.res.permits,
+        copper: state.res.copper,
+        steel: state.res.steel,
+        grid: gridUsed(),
+        gridCap: gridCap(),
+        crewsIdle: idleCrews().length,
+        crewsAll: crewsOf(FACTION.zaps).length,
+        age: AGES[state.age].name,
+        ageIndex: state.age,
+        served: state.served,
+        paid: state.paid,
+        time: state.time,
+      }),
+      factionName: FACTION_NAME,
+      ageGate: () => ageGate(),
+      canFound: (id) => canFound(id),
+      foundSite: (id) => foundSite(id),
+      enterYard: (id) => enterYard(id),
+      leaveYard: () => leaveYard(),
+    };
     window.__EMPIRE_SMOKE__ = {
       ready: true,
       sprites: () => art.ready,
@@ -2983,11 +3395,26 @@
       notes: () => state.notes.map((n) => n.text),
       brownout: () => isBrownout(),
       convoys: () => convoys.filter((c) => !c.done).length,
+      selectCrew: () => {
+        const city = state.yardCity || phx();
+        const u = units.find((x) => x.faction === FACTION.zaps && x.kind === "crew" && !x.garrison && cityOf(x) && cityOf(x).id === city.id)
+          || units.find((x) => x.faction === FACTION.zaps && x.kind === "crew" && !x.garrison);
+        selection.clear();
+        if (u) selection.add(u.id);
+        syncHud();
+        return u ? worldToScreen(u.col, u.row) : null;
+      },
       crewScreen: () => {
-        const u = units.find((x) => x.faction === FACTION.zaps && x.kind === "crew" && !x.garrison);
+        const city = state.yardCity || phx();
+        const u = units.find((x) => x.faction === FACTION.zaps && x.kind === "crew" && !x.garrison && cityOf(x) && cityOf(x).id === city.id)
+          || units.find((x) => x.faction === FACTION.zaps && x.kind === "crew" && !x.garrison);
         return worldToScreen(u.col, u.row);
       },
       padScreen: () => worldToScreen(phx().col + 1.4, phx().row - 1.6),
+      tile: (dc, dr) => {
+        const city = state.yardCity || phx();
+        return worldToScreen(city.col + dc, city.row + dr);
+      },
       fast: (s) => fast(s),
       place: (kind, col, row) => placeBuilding(kind, col, row),
       train: (kind) => train(kind),

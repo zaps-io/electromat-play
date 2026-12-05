@@ -4,7 +4,9 @@
 
 The station is not built yet. The continent already is.
 
-An Age of Empires loop on the Western Interconnect. One isometric map from the parchment region down to a desert site. Crew trucks build the chargers. Traffic drives in, plugs in, and pays. Voltspan, Gridhawk, and Arcway contest the plots.
+The world map is a painted hex map of the lower 48, in the layout of a 4X strategy map: state names, rivers, city banners, lenses, and a minimap. Phoenix starts as your depot. Zoom in or double-click it to enter the yard. Crew trucks build the chargers. Traffic drives in, plugs in, and pays. Voltspan, Gridhawk, and Arcway hold their own depots. Those sites never become yours.
+
+Map art is adapted from [usaciv](https://karpathy.ai/usaciv/) by Andrej Karpathy, MIT. See `LICENSES/usaciv-MIT.txt`.
 
 This is **not** the FPV night-shift game.
 
@@ -16,7 +18,7 @@ Palette: `#E63225` identity · `#1E1E24` charcoal · `#E89A2E` amber (informatio
 
 ## How to play
 
-1. Open the public link. You start on the Phoenix plot in the Pilot Age with three crew trucks.
+1. Open the public link. The country is the world map. Double-click Phoenix, or zoom into it, to enter the yard in the Pilot Age with three crew trucks. M returns to the map. `/?yard=1` opens the yard directly.
 2. Drag a box or click a crew truck. Right-click the ground to move, a scrapyard or city hall to gather, or a scaffold to build. `.` jumps to the next idle crew.
 3. The command grid is the bottom right. `W` arms a DC charger, then click a free pad on your plot. `Tab` opens training and the permit office. Semis arrive only at an MCS bay, and only in the Megawatt Age (`Z`).
 4. The top bar is Capital, Grid MW, Permits, Copper/Steel, and crews. The minimap is the bottom left. The portrait sits bottom center.
