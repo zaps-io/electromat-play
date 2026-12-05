@@ -3,6 +3,9 @@
 // centroids. Caches (not committed), from Overpass `out geom`:
 //   /tmp/phx-route-geom.json  /tmp/la-route-geom.json  /tmp/nyc-route-geom.json
 //   /tmp/phx-water.json       /tmp/la-water.json       /tmp/nyc-water.json
+// Water polygons (LA coast, NYC rivers and bays) come from scripts/osm-water.py, which turns
+// OSM natural=coastline and natural=water into polygons in lon/lat (committed in scripts/osm/).
+// `node scripts/bake-routes.mjs --water-only` keeps the baked roads and only refreshes polygons.
 // Map data (c) OpenStreetMap contributors.
 import { readFileSync, writeFileSync, existsSync } from "fs";
 
@@ -248,7 +251,9 @@ const METROS = [
     id: "31080",
     routes: "/tmp/la-route-geom.json",
     water: "/tmp/la-water.json",
-    rivers: new Set(["Los Angeles River", "coast"]),
+    rivers: new Set(["Los Angeles River"]),
+    waterPoly: "scripts/osm/la-water-poly.json",
+    wet: [[-118.55, 34.0, 1], [-118.62, 33.95, 1], [-118.15, 33.72, 1], [-118.45, 34.02, 0], [-118.25, 34.05, 0], [-118.50, 34.08, 0]],
     box: [-118.70, 33.70, -117.70, 34.34],
     grid: [-118.247, 34.041],
     areas: [
@@ -266,7 +271,9 @@ const METROS = [
     id: "35620",
     routes: "/tmp/nyc-route-geom.json",
     water: "/tmp/nyc-water.json",
-    rivers: new Set(["Hudson River", "coast"]),
+    rivers: new Set([]),
+    waterPoly: "scripts/osm/nyc-water-poly.json",
+    wet: [[-74.015, 40.76, 1], [-74.04, 40.69, 1], [-73.88, 40.61, 1], [-74.08, 40.54, 1], [-73.9985, 40.7058, 1], [-73.9857, 40.7484, 0], [-73.9654, 40.7829, 0], [-74.1745, 40.6895, 0], [-74.1143, 40.6687, 0], [-73.94, 40.678, 0]],
     box: [-74.30, 40.52, -73.72, 40.94],
     grid: [-74.006, 40.713],
     areas: [
@@ -281,6 +288,33 @@ const METROS = [
     ],
   },
 ];
+
+function inRing(pt, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function inPoly(pt, poly) {
+  if (!inRing(pt, poly[0])) return false;
+  for (let i = 1; i < poly.length; i++) if (inRing(pt, poly[i])) return false;
+  return true;
+}
+
+/** Project osm-water.py output into the metro's Web Mercator frame (metres from the SW corner). */
+function waterPolys(metro) {
+  const [west, south] = metro.box;
+  const doc = JSON.parse(readFileSync(new URL("../" + metro.waterPoly, import.meta.url), "utf8"));
+  const toM = (p) => [mx(p[0]) - mx(west), my(p[1]) - my(south)];
+  const round = (pts, tol) => dp(pts.map(toM), tol).map((p) => [Math.round(p[0]), Math.round(p[1])]);
+  return {
+    water: doc.polys.map((poly) => poly.map((ring) => round(ring, 25)).filter((ring) => ring.length > 3)),
+    parks: (doc.parks || []).map((ring) => round(ring, 20)).filter((ring) => ring.length > 3),
+  };
+}
 
 function build(metro) {
   const [west, south, east, north] = metro.box;
@@ -325,11 +359,31 @@ function build(metro) {
   };
 }
 
+function withWaterPolys(city, metro) {
+  if (!metro.waterPoly) return city;
+  const wp = waterPolys(metro);
+  city.wpoly = wp.water;
+  city.parks = wp.parks;
+  // Polygons own the coast and the wide rivers. Keep only narrow rivers drawn as lines.
+  city.coast = [];
+  if (!metro.rivers.size) city.water = [];
+  return city;
+}
+
 const outPath = new URL("../data/map/districts.json", import.meta.url);
 const doc = JSON.parse(readFileSync(outPath, "utf8"));
 const failures = [];
+const WATER_ONLY = process.argv.includes("--water-only");
 for (const metro of METROS) {
-  const city = build(metro);
+  if (WATER_ONLY && !metro.waterPoly) continue;
+  const city = WATER_ONLY ? doc.cities[metro.id] : withWaterPolys(build(metro), metro);
+  if (WATER_ONLY) {
+    const fresh = withWaterPolys({ water: city.water, coast: city.coast }, metro);
+    city.wpoly = fresh.wpoly;
+    city.parks = fresh.parks;
+    city.coast = [];
+    if (!metro.rivers.size) city.water = [];
+  }
   doc.cities[metro.id] = city;
   console.log(metro.id, "roads", city.roads.length, "water", city.water.length, "coast", city.coast.length,
     "frame km", (city.frame[0] / 1000).toFixed(1), "x", (city.frame[1] / 1000).toFixed(1));
@@ -417,6 +471,19 @@ const i17s = Math.min(...i17);
 console.log(`${i17n > 33.7 && i17s < 33.5 ? "OK" : "FAIL"} I-17 runs north from the stack: ${i17s.toFixed(2)} to ${i17n.toFixed(2)}`);
 if (!(i17n > 33.7 && i17s < 33.5)) failures.push("I-17 extent");
 
+for (const metro of METROS) {
+  if (!metro.wet) continue;
+  const city = doc.cities[metro.id];
+  const [west, south] = metro.box;
+  for (const [lon, lat, wet] of metro.wet) {
+    const pt = [mx(lon) - mx(west), my(lat) - my(south)];
+    const inside = city.wpoly.some((poly) => inPoly(pt, poly));
+    const ok = inside === !!wet;
+    console.log(`${ok ? "OK" : "FAIL"} ${metro.id} ${lon},${lat} should be ${wet ? "water" : "land"}`);
+    if (!ok) failures.push(`${metro.id} water ${lon},${lat}`);
+  }
+}
+if (failures.length) { console.error("FAILED:", failures.join("; ")); process.exit(1); }
 writeFileSync(outPath, JSON.stringify(doc));
 console.log("bytes", readFileSync(outPath).length);
 if (failures.length) {

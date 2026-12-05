@@ -3,7 +3,8 @@
 import { forecast } from "./charge.js";
 import { artImage } from "./art-slots.js";
 
-const PHOENIX_ID = "38060";
+// Cream veil strength per metro: busier textures get more, so labels stay readable.
+const VEIL = { "31080": 0.3, "35620": 0.22 };
 
 function hashStr(s) {
   let h = 2166136261;
@@ -100,6 +101,8 @@ export function cityPlan(city, site, layout, extras = []) {
     civic: downtown.id,
     roads: layout?.roads || [],
     water: layout?.water || [],
+    wpoly: layout?.wpoly || [],
+    parks: layout?.parks || [],
     coast: layout?.coast || [],
     ang: merc ? 0 : (layout?.ang || 0),
     hills: merc ? "" : (layout?.hills || ""),
@@ -312,7 +315,8 @@ function placeName(ctx, name, stat, cx, cy, radius, w, h, placed) {
         const box = { x, y, w: bw, h: bh };
         if (box.x < 2 || box.y < 2 || box.x + box.w > w - 2 || box.y + box.h > h - 2) continue;
         let cost = 0;
-        for (const p of placed) cost += areaOverlap(p, box);
+        const padded = { x: box.x - 3, y: box.y - 2, w: box.w + 6, h: box.h + 4 }; // breathing room
+        for (const p of placed) cost += areaOverlap(p, padded);
         if (cost === 0) return commit(ctx, name, stat, withStat, size, box, cx, cy, radius, placed);
         const score = cost + ring * 0.5 + (withStat ? 0 : 40);
         if (!best || score < best.score) best = { score, size, withStat, box };
@@ -503,16 +507,38 @@ function drawTicks(ctx, view, w, h) {
 export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
   const view = viewFor(plan);
   ctx.clearRect(0, 0, w, h);
-  // The generated ground texture is Phoenix only. Other metros keep the vector base.
-  const base = plan.cityId === PHOENIX_ID ? artImage("districtBase") : null;
+  // Generated ground textures are keyed by metro id. Metros without one keep the vector base.
+  const base = artImage("districtBase", plan.cityId);
   if (base) {
-    // Cover-fit so the texture is never stretched. Freeways, water and labels are drawn on top.
-    const s = Math.max(w / base.naturalWidth, h / base.naturalHeight);
+    // Cover-fit into the baked frame (or the whole canvas for unframed plans) so the texture is
+    // never stretched and never runs past the data. Roads, water and labels are drawn on top.
+    let rx = 0;
+    let ry = 0;
+    let rw = w;
+    let rh = h;
+    if (view.mercator) {
+      const a = locate(view, 0, view.fh, w, h);
+      const b = locate(view, view.fw, 0, w, h);
+      rx = a[0]; ry = a[1]; rw = b[0] - a[0]; rh = b[1] - a[1];
+      ctx.fillStyle = "#ece5d6";
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(rx, ry, rw, rh);
+    ctx.clip();
+    const s = Math.max(rw / base.naturalWidth, rh / base.naturalHeight);
     const dw = base.naturalWidth * s;
     const dh = base.naturalHeight * s;
-    ctx.drawImage(base, (w - dw) / 2, (h - dh) / 2, dw, dh);
-    ctx.fillStyle = "rgba(245,240,232,0.16)"; // light veil keeps labels readable
-    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(base, rx + (rw - dw) / 2, ry + (rh - dh) / 2, dw, dh);
+    ctx.fillStyle = `rgba(245,240,232,${VEIL[plan.cityId] ?? 0.16})`; // veil keeps labels readable
+    ctx.fillRect(rx, ry, rw, rh);
+    ctx.restore();
+    if (view.mercator) {
+      ctx.strokeStyle = "rgba(30, 30, 36, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
+    }
   }
   else if (view.mercator) {
     ctx.fillStyle = "#f4f0e8";
@@ -542,6 +568,43 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
   };
   const unclip = () => { if (view.mercator) ctx.restore(); };
   clipToFrame();
+  if (plan.parks && plan.parks.length) {
+    // Large named parks (Central Park, Prospect Park, Griffith Park...) from OSM.
+    ctx.beginPath();
+    for (const ring of plan.parks) {
+      ring.forEach((pt, i) => {
+        const p = ptLoc(view, pt, w, h);
+        if (i === 0) ctx.moveTo(p[0], p[1]);
+        else ctx.lineTo(p[0], p[1]);
+      });
+      ctx.closePath();
+    }
+    ctx.fillStyle = "rgba(140, 183, 112, 0.78)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(76, 120, 66, 0.7)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  if (plan.wpoly && plan.wpoly.length) {
+    // Baked OSM water as real polygons: sea, bays, and rivers wide enough to matter.
+    ctx.beginPath();
+    for (const poly of plan.wpoly) {
+      for (const ring of poly) {
+        ring.forEach((pt, i) => {
+          const p = ptLoc(view, pt, w, h);
+          if (i === 0) ctx.moveTo(p[0], p[1]);
+          else ctx.lineTo(p[0], p[1]);
+        });
+        ctx.closePath();
+      }
+    }
+    ctx.fillStyle = "#9ccbdc";
+    ctx.fill("evenodd");
+    ctx.strokeStyle = "rgba(26, 111, 134, 0.85)";
+    ctx.lineWidth = 1.4;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  }
   ctx.strokeStyle = "#1a6f86";
   ctx.lineWidth = 6;
   for (const line of plan.water || []) strokeChain(ctx, view, w, h, line);

@@ -1,39 +1,56 @@
-// Swap-in slots for generated art. Vector labels, freeways and shields stay drawn on top.
-// districtBase: ground-only Phoenix texture (no roads, no text), stretched to the district canvas.
+// Swap-in slots for generated art. Vector labels, freeways, water and shields stay drawn on top.
+// districtBase: ground-only texture per metro id (no roads, water, text or logos), cover-fit to the
+//               district canvas. Metros without an entry keep the vector base.
 // yardGround:   seamless asphalt grain, overlaid on Zaps yard tiles in the yard view.
-// Override at runtime with setArtSlot("districtBase", url). An empty string keeps the vector base.
+// Override at runtime with setArtSlot("districtBase", url, metroId). An empty url clears it.
 // Art made with the OpenAI image API, Dec 2026. Sprites live in assets/sprites/sprites.json.
 
 export const artSlots = {
-  districtBase: "assets/art/phoenix-base.webp",
+  districtBase: {
+    "38060": "assets/art/phoenix-base.webp", // Phoenix
+    "31080": "assets/art/la-base.webp", // Los Angeles
+    "35620": "assets/art/nyc-base.webp", // New York
+  },
   yardGround: "assets/art/yard-ground.webp",
 };
 
 const cache = new Map();
 
+function announce(url) {
+  try { window.dispatchEvent(new CustomEvent("empire-art-ready", { detail: { url } })); } catch { /* ignore */ }
+}
+
 function load(url) {
   if (!url || cache.has(url)) return;
   const img = new Image();
-  img.onload = () => {
-    try { window.dispatchEvent(new CustomEvent("empire-art-ready", { detail: { url } })); } catch { /* ignore */ }
-  };
+  img.onload = () => announce(url);
   img.src = url;
   cache.set(url, img);
 }
 
-export function setArtSlot(name, url) {
-  if (!Object.prototype.hasOwnProperty.call(artSlots, name)) return;
-  artSlots[name] = url || "";
-  load(url);
-  if (!url) {
-    try { window.dispatchEvent(new CustomEvent("empire-art-ready", { detail: { url: "" } })); } catch { /* ignore */ }
-  }
+function urlOf(name, key) {
+  const slot = artSlots[name];
+  if (slot && typeof slot === "object") return key == null ? "" : slot[key] || "";
+  return slot || "";
 }
 
-export function artImage(name) {
-  const url = artSlots[name];
+export function setArtSlot(name, url, key) {
+  if (!Object.prototype.hasOwnProperty.call(artSlots, name)) return;
+  if (artSlots[name] && typeof artSlots[name] === "object") {
+    if (key == null) return;
+    artSlots[name][key] = url || "";
+  } else artSlots[name] = url || "";
+  load(url);
+  if (!url) announce("");
+}
+
+export function artImage(name, key) {
+  const url = urlOf(name, key);
   const img = url && cache.get(url);
   return img && img.complete && img.naturalWidth ? img : null;
 }
 
-for (const url of Object.values(artSlots)) load(url);
+for (const slot of Object.values(artSlots)) {
+  if (slot && typeof slot === "object") Object.values(slot).forEach(load);
+  else load(slot);
+}
