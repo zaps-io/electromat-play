@@ -24,7 +24,7 @@
 
   const AGES = [
     { name: "PILOT AGE", numeral: "I" },
-    { name: "FLEET AGE", numeral: "II", time: 60, cost: { capital: 120000, steel: 40, permits: 20 } },
+    { name: "FLEET AGE", numeral: "II", time: 60, cost: { capital: 80000, steel: 40, permits: 20 } },
     { name: "MEGAWATT AGE", numeral: "III", time: 90, cost: { capital: 300000, steel: 100, permits: 60 } },
   ];
 
@@ -602,13 +602,30 @@
 
   function ensureCrew() {
     const have = selectedCrews();
-    if (have.length) return have;
+    // A selected crew already raising something keeps that job; hand the new
+    // site to an idle crew instead so earlier scaffolds don't stall.
+    const free = have.filter((u) => u.job?.type !== "build");
+    if (free.length) return free;
     const idle = idleCrews();
+    if (!idle.length && have.length) return have;
     const pick = idle[0] || crewsOf(FACTION.zaps).find((u) => !u.garrison);
     if (!pick) return [];
     selection.clear();
     selection.add(pick.id);
     return [pick];
+  }
+
+  // Idle Zaps crews pick up any scaffold nobody is working on.
+  function resumeStalled() {
+    const idle = idleCrews();
+    if (!idle.length) return;
+    for (const b of buildings) {
+      if (b.done || b.faction !== FACTION.zaps) continue;
+      if (units.some((u) => u.job?.type === "build" && u.job.id === b.id)) continue;
+      const near = idle.filter((u) => !u.job).sort((a, c) => Math.hypot(a.col - b.col, a.row - b.row) - Math.hypot(c.col - b.col, c.row - b.row))[0];
+      if (!near || Math.hypot(near.col - b.col, near.row - b.row) > 12) continue;
+      near.job = { type: "build", id: b.id, c: b.col + b.w + 0.35, r: b.row + b.h * 0.45 };
+    }
   }
 
   function placeBuilding(kind, col, row) {
@@ -817,6 +834,17 @@
     } catch (err) { /* horn is optional when audio is blocked */ }
   }
 
+  // What is still missing for a cost, in short words ("$37K", "4 steel").
+  function shortfall(cost) {
+    const out = [];
+    for (const [k, v] of Object.entries(cost || {})) {
+      const gap = v - (state.res[k] || 0);
+      if (gap <= 0) continue;
+      out.push(k === "capital" ? (gap >= 1000 ? `$${Math.ceil(gap / 1000)}K` : money(gap)) : `${Math.ceil(gap)} ${k}`);
+    }
+    return out;
+  }
+
   function ageGate() {
     if (state.aging) return "Researching";
     if (state.age >= 2) return "Final age";
@@ -826,7 +854,7 @@
       const wh = buildings.some((b) => b.kind === "warehouse" && b.faction === FACTION.zaps && b.done);
       if (dc < 4) return `Need ${dc}/4 DC`;
       if (!wh) return "Need Warehouse";
-      if (!canAfford(next.cost)) return "Need resources";
+      if (!canAfford(next.cost)) return `Need ${shortfall(next.cost)[0] || "resources"}`;
       return "";
     }
     const sub = buildings.some((b) => b.kind === "substation" && b.faction === FACTION.zaps && b.done);
@@ -835,7 +863,7 @@
     if (!sub) return "Need a power cabinet";
     if (!lounge) return "Need Lounge";
     if (owned < 2) return "Need 2 cities";
-    if (!canAfford(next.cost)) return "Need resources";
+    if (!canAfford(next.cost)) return `Need ${shortfall(next.cost)[0] || "resources"}`;
     return "";
   }
 
@@ -939,6 +967,7 @@
         for (const u of units) if (u.job?.id === b.id) u.job = null;
       }
     }
+    resumeStalled();
     for (const v of vehicles) stepVehicle(v, dt);
     for (let i = vehicles.length - 1; i >= 0; i--) if (vehicles[i].done) vehicles.splice(i, 1);
 
@@ -3098,7 +3127,19 @@
     if (state.age < 1) {
       if (dc < 4) return `Click DC dispenser in the build bar (${dc}/4), then click a pad. A crew is sent for you.`;
       if (!wh) return "Click Warehouse in the build bar, then click a pad. Fleet needs it.";
+      const miss = shortfall(AGES[1].cost);
+      if (miss.length) return `Saving for Fleet: ${miss.join(", ")} to go. Fares from your dispensers pay in; speed 2 or 4 (top right) helps.`;
       return "Click Research Fleet. That unlocks the battery, lounge, power cabinet, and new stations.";
+    }
+    if (state.aging) return `Researching ${AGES[state.aging.to].name.toLowerCase()}: ${Math.ceil(state.aging.left)}s left. Keep building.`;
+    if (state.age === 1) {
+      const has = (k) => buildings.some((b) => b.kind === k && b.faction === FACTION.zaps);
+      if (!has("substation")) return "Next: click Power cabinet, then a pad. It feeds the row and is needed for Megawatt.";
+      if (!has("lounge")) return "Next: click Lounge, then a pad. Drivers pay 1.5x while they wait.";
+      if (cities.filter((c) => c.owner === FACTION.zaps).length < 2) return "Next: open the map and found a second station on an open lot.";
+      const miss = shortfall(AGES[2].cost);
+      if (miss.length) return `Saving for Megawatt: ${miss.join(", ")} to go.`;
+      return "Click Research Megawatt to unlock MCS bays.";
     }
     return "Click a kit in the build bar, then click a pad. Right-click cancels.";
   }
