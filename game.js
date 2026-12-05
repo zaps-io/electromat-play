@@ -1225,7 +1225,9 @@
     c.height = img.naturalHeight;
     const g = c.getContext("2d", { willReadFrequently: true });
     g.drawImage(img, 0, 0);
-    const { data, width, height } = g.getImageData(0, 0, c.width, c.height);
+    let pixels;
+    try { pixels = g.getImageData(0, 0, c.width, c.height); } catch { return { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight }; }
+    const { data, width, height } = pixels;
     let minX = width;
     let minY = height;
     let maxX = 0;
@@ -1289,6 +1291,9 @@
   function loadImage(url) {
     return new Promise((resolve) => {
       const img = new Image();
+      // raw.githack 301s binary assets to raw.githubusercontent (CORS *): ask for CORS
+      // so trimming sprites with getImageData doesn't hit a tainted canvas.
+      img.crossOrigin = "anonymous";
       img.onload = () => resolve(img.naturalWidth ? img : null);
       img.onerror = () => resolve(null);
       img.src = url;

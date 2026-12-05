@@ -23,6 +23,7 @@ function announce(url) {
 function load(url) {
   if (!url || cache.has(url)) return;
   const img = new Image();
+  img.crossOrigin = "anonymous";
   img.onload = () => announce(url);
   img.src = url;
   cache.set(url, img);
