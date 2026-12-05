@@ -749,3 +749,165 @@ body.view-map #toast { z-index: 40; }
   padding: 16px 16px 12px;
 }
 #sheet-role { color: #efe4c6; }
+
+/* ---------- Phones (portrait ~375-430 wide, landscape ~340-430 tall) ---------- */
+#m-dock, #district-fold { display: none; }
+#cmd .page-btn .nm { color: #00d4f5; }
+
+@media (max-width: 760px), (max-height: 520px) {
+  html, body { overscroll-behavior: none; -webkit-text-size-adjust: 100%; touch-action: manipulation; }
+  #world, #map, #district-canvas { touch-action: none; }
+  button { -webkit-tap-highlight-color: transparent; }
+
+  /* Yard HUD */
+  body.view-yard { --dock: 0px; --mdock: 52px; --msheet: 0px; }
+  body.view-yard.m-sheet-build { --msheet: 74px; }
+  body.view-yard.m-sheet-info { --msheet: 128px; }
+  .res-bar { height: 84px; }
+  body.view-yard .chips { left: 0; right: 0; width: 100%; max-width: none; height: 36px; }
+  body.view-yard .chip { height: 36px; max-width: none; padding: 0 4px; gap: 3px; justify-content: center; }
+  body.view-yard .chip i { font-size: 13px; width: 15px; }
+  body.view-yard .chip b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.03em; }
+  body.view-yard .chip:first-child { flex-grow: 1.5; }
+  body.view-yard .clock-block { top: 36px; height: 48px; width: auto; right: 0; gap: 3px; padding-right: 4px; }
+  #clock { font-size: 14px; margin-right: 4px; }
+  .clock-block button { width: 44px; height: 44px; font-size: 15px; }
+  body.view-yard .wordmark { top: 49px; left: 10px; transform: none; height: 22px; }
+
+  .age-cluster { top: 88px; left: 6px; right: 6px; transform: none; height: 50px; gap: 6px; padding: 0 3px 0 0; }
+  .emblem { width: 48px; height: 48px; font-size: 22px; }
+  .age-copy { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+  #age-name { font-size: 11px; letter-spacing: 0.08em; white-space: nowrap; }
+  #city-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #share { min-width: 0; font-size: 14px; }
+  #btn-age, #btn-map { height: 44px; min-width: 44px; font-size: 13px; padding: 0 8px; flex: none; max-width: 40vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  #notes { top: 144px; left: 6px; width: min(62vw, 300px); height: 66px; gap: 4px; }
+  .note { font-size: 12px; padding: 3px 6px; border-width: 1px; }
+  .note:nth-child(n + 3) { display: none; }
+
+  #minimap { display: none; }
+  #btn-idle { left: auto; right: 8px; top: auto; bottom: calc(var(--mdock) + var(--msheet) + 44px); width: 48px; height: 48px; font-size: 18px; }
+
+  #m-dock {
+    position: fixed; left: 0; right: 0; bottom: 0; height: var(--mdock); z-index: 9;
+    display: flex; gap: 4px; padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, #24364a, #131e2a); border-top: 1px solid #c9a45c;
+  }
+  #m-dock button {
+    flex: 1 1 0; min-height: 44px; background: var(--char); color: var(--cream);
+    border: 1px solid rgba(201, 164, 92, 0.7); border-radius: 4px;
+    font: 700 15px "Barlow Condensed", sans-serif; letter-spacing: 0.05em;
+  }
+  #m-dock button[aria-expanded="true"] { border-color: #00d4f5; color: #00d4f5; }
+  #m-dock #m-cancel { background: var(--red); border-color: #ffd0c8; color: var(--cream); }
+  #m-dock button[hidden] { display: none; }
+
+  #build-hint {
+    left: 6px; right: 6px; width: auto; bottom: calc(var(--mdock) + var(--msheet) + 4px);
+    font-size: 12px; line-height: 1.25; padding: 4px 8px; max-height: 38px; overflow: hidden;
+  }
+  #cmd-tip { display: none !important; }
+
+  #cmd {
+    left: 0; right: 0; top: auto; bottom: var(--mdock); width: auto; height: 74px;
+    flex-direction: row; gap: 6px; padding: 6px; overflow-x: auto; overflow-y: hidden;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x;
+    background: rgba(16, 25, 35, 0.92); border-top: 1px solid rgba(201, 164, 92, 0.6);
+  }
+  #cmd::-webkit-scrollbar { display: none; }
+  #cmd button {
+    flex: 0 0 104px; width: 104px; height: 62px; flex-direction: column; align-items: flex-start; justify-content: center;
+    gap: 1px; padding: 4px 6px; font-size: 12px; line-height: 1.1;
+  }
+  #cmd button kbd { display: none; }
+  #cmd button svg { width: 20px; height: 20px; }
+  #cmd button .nm { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  #cmd button em { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  body.view-yard:not(.m-sheet-build) #cmd { display: none; }
+
+  .select-panel {
+    left: 0; right: 0; width: auto; bottom: var(--mdock); height: 128px; padding: 8px; gap: 8px; border-radius: 0;
+  }
+  #select-portrait { width: 96px; height: 96px; }
+  #select-name { font-size: 15px; }
+  .select-copy label { font-size: 11px; }
+  .select-actions button { min-height: 44px; }
+  #price-slider { width: 150px; height: 32px; }
+  body.view-yard:not(.m-sheet-info) .select-panel { display: none; }
+
+  #city-demand {
+    top: auto; left: 0; right: 0; width: auto; bottom: var(--mdock); max-height: 46vh; border-radius: 0;
+  }
+  #cv-toggle { display: none; }
+  #city-demand.collapsed p, #city-demand.collapsed #cv-back, #city-demand.collapsed #cv-depots { display: block; }
+  #cv-back, #cv-depots button { min-height: 44px; }
+  body.view-yard:not(.m-sheet-city) #city-demand { display: none; }
+
+  .age-banner { bottom: calc(var(--mdock) + var(--msheet) + 48px); font-size: 15px; }
+  .float { font-size: 15px; }
+
+  /* District map: card becomes a bottom sheet in portrait */
+  #district-view { top: var(--topbar-h, 40px); }
+  #district-fold { display: block; float: right; width: 44px; height: 44px; margin: 0 0 0 6px; background: #1e1e24; color: #00d4f5; border: 1px solid #00d4f5; border-radius: 4px; font-size: 18px; }
+  #district-close, #district-yard, #cv-back { min-height: 44px; }
+  #district-lenses button { min-height: 40px; }
+  #district-list button { min-height: 44px; font-size: 14px; }
+  #district-card.folded > :not(#district-fold):not(#district-close):not(#district-name):not(#district-yard) { display: none; }
+  #district-card.folded #district-name { display: inline-block; margin: 8px 0 0 10px; font-size: 18px; }
+
+  /* Country map sheets */
+  #site-sheet { top: auto; left: 6px; right: 6px; bottom: 64px; width: auto; max-height: 50vh; max-height: 50dvh; }
+  .sheet-actions button { min-height: 44px; flex: 1 1 0; }
+  #sheet-close, #adv-close, #help-close { min-width: 44px; min-height: 44px; top: 2px; right: 2px; }
+  #advisors { left: 6px; right: 6px; width: auto; top: calc(var(--topbar-h, 40px) + 6px); bottom: 64px; }
+  .adv-tabs button { min-height: 40px; }
+  #help-card { left: 6px; right: 6px; width: auto; top: calc(var(--topbar-h, 40px) + 6px); max-height: 70vh; overflow: auto; }
+}
+
+@media (max-width: 760px) and (min-height: 521px) {
+  #district-view { flex-direction: column; }
+  #district-canvas { flex: 1 1 auto; width: 100%; height: auto; min-height: 0; }
+  #district-card { flex: 0 0 auto; width: 100%; height: auto; max-height: 40vh; max-height: 40dvh; border-left: 0; border-top: 1px solid #c9a45c; padding: 8px 10px; }
+  #district-card h2 { margin: 4px 0 2px; font-size: 20px; }
+  #district-card p { margin: 3px 0; font-size: 13px; }
+  #district-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+}
+
+/* Landscape phone: one-row top bar, shorter sheets */
+@media (max-height: 520px) {
+  body.view-yard { --mdock: 46px; }
+  body.view-yard.m-sheet-build { --msheet: 66px; }
+  body.view-yard.m-sheet-info { --msheet: 112px; }
+  .res-bar { height: 44px; }
+  body.view-yard .chips { right: auto; width: 52%; height: 44px; }
+  body.view-yard .chip { height: 44px; }
+  body.view-yard .clock-block { top: 0; height: 44px; }
+  .clock-block button { height: 40px; }
+  body.view-yard .wordmark { top: 12px; left: calc(52% + 10px); height: 20px; }
+  .age-cluster { top: 48px; left: 6px; right: auto; height: 46px; }
+  .emblem { width: 44px; height: 44px; }
+  .age-copy { flex: none; }
+  #notes { top: 98px; left: 6px; right: auto; width: 34vw; height: 50px; }
+  .note:nth-child(n + 2) { display: none; }
+  #m-dock { height: var(--mdock); padding: 1px 4px; }
+  body.view-yard.m-sheet-build { --msheet: 0px; --mright: 124px; }
+  #cmd {
+    left: auto; right: 0; top: 44px; bottom: var(--mdock); width: 124px; height: auto;
+    flex-direction: column; overflow-x: hidden; overflow-y: auto; touch-action: pan-y; overscroll-behavior-y: contain;
+    padding: 4px; gap: 4px; border-top: 0; border-left: 1px solid rgba(201, 164, 92, 0.6);
+  }
+  #cmd button { flex: 0 0 50px; width: 100%; height: 50px; display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 5px; align-content: center; justify-items: start; }
+  #cmd button svg { grid-row: 1 / 3; align-self: center; }
+  #cmd button .nm, #cmd button em { grid-column: 2; }
+  #build-hint { right: calc(var(--mright, 0px) + 6px); }
+  #btn-idle { right: calc(var(--mright, 0px) + 8px); bottom: calc(var(--mdock) + 40px); }
+  .age-banner { bottom: calc(var(--mdock) + 44px); }
+  .select-panel { height: 112px; }
+  #select-portrait { width: 80px; height: 80px; }
+  #city-demand { max-height: 60vh; }
+  #district-card { flex: 0 0 240px; width: 240px; padding: 8px 10px; }
+  #district-card p { font-size: 12px; margin: 3px 0; }
+  #district-fold { display: none; }
+  #hex-minimap-wrap { display: none; }
+}

@@ -554,16 +554,18 @@
   function frameYard(city) {
     if (!city) return;
     const dock = Math.min(200, viewH() * 0.26);
-    const padL = 280;
-    const padR = 308;
-    const padT = 132;
-    const padB = dock + 52;
-    const availW = Math.max(240, viewW() - padL - padR);
-    const availH = Math.max(180, viewH() - padT - padB);
-    camera.zoom = clamp(Math.min(availW / 500, availH / 280), 0.85, 3.2);
+    const phone = mobileMQ.matches;
+    const land = phone && viewH() <= 520;
+    const padL = phone ? 4 : 280;
+    const padR = phone ? (land && state.sheet === "build" ? 128 : 4) : 308;
+    const padT = phone ? (land ? 50 : 144) : 132;
+    const padB = phone ? (land ? 80 : 170) : dock + 52;
+    const availW = Math.max(phone ? 120 : 240, viewW() - padL - padR);
+    const availH = Math.max(phone ? 100 : 180, viewH() - padT - padB);
+    camera.zoom = clamp(Math.min(availW / 500, availH / 280), phone ? 0.5 : 0.85, 3.2);
     const p = iso(city.col, city.row + 0.2);
     camera.x = padL + availW / 2 - p.x * camera.zoom;
-    camera.y = padT + availH / 2 - p.y * camera.zoom + 36;
+    camera.y = padT + availH / 2 - p.y * camera.zoom + (phone ? 36 * camera.zoom : 36);
     clampCamera();
   }
   function focus(col, row, zoom, lift = 0) {
@@ -2519,6 +2521,14 @@
     ageBtn.textContent = gate || (next ? `Research ${next.name.replace(" AGE", "")}` : "Final age");
     const hint = $("build-hint");
     if (hint) hint.textContent = buildHint();
+    const cancel = $("m-cancel");
+    if (cancel) {
+      cancel.hidden = !(state.build || selection.size);
+      cancel.textContent = state.build ? "Cancel" : "Deselect";
+    }
+    const selKey = [...selection].join(",");
+    if (mobileMQ.matches && selKey !== state.lastSelKey && selKey && !state.build && state.sheet !== "info") setSheet("info");
+    state.lastSelKey = selKey;
     const idleBtn = $("btn-idle");
     idleBtn.textContent = String(idle);
     idleBtn.classList.toggle("hot", idle > 0);
@@ -2661,6 +2671,45 @@
       });
       root.appendChild(btn);
     });
+    // Second page (crews, scouts, permit office) is a click away, not Tab-only.
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "page-btn";
+    more.dataset.page = String(state.cardPage ? 0 : 1);
+    more.innerHTML = state.cardPage
+      ? `<kbd>Tab</kbd><span class="nm">◂ Back to kits</span><em>Stations, power</em>`
+      : `<kbd>Tab</kbd><span class="nm">More ▸</span><em>Crew, scout, permits</em>`;
+    more.addEventListener("click", (e) => {
+      e.stopPropagation();
+      state.cardPage = state.cardPage ? 0 : 1;
+      state.build = null;
+      buildCard();
+      syncHud();
+    });
+    root.appendChild(more);
+  }
+
+  // Touch dock (phones): Build / Info / City sheets plus a Cancel that stands in for right-click.
+  const mobileMQ = window.matchMedia ? window.matchMedia("(max-width: 760px), (max-height: 520px)") : { matches: false };
+  function setSheet(name) {
+    const b = document.body;
+    for (const n of ["build", "info", "city"]) b.classList.toggle(`m-sheet-${n}`, n === name);
+    state.sheet = name;
+    for (const [id, n] of [["m-build", "build"], ["m-info", "info"], ["m-city", "city"]]) {
+      const el = $(id);
+      if (el) el.setAttribute("aria-expanded", String(n === name));
+    }
+  }
+  function bindDock() {
+    const tap = (id, fn) => { const el = $(id); if (el) el.addEventListener("click", (e) => { e.stopPropagation(); fn(); syncHud(); }); };
+    tap("m-build", () => setSheet(state.sheet === "build" ? "" : "build"));
+    tap("m-info", () => setSheet(state.sheet === "info" ? "" : "info"));
+    tap("m-city", () => setSheet(state.sheet === "city" ? "" : "city"));
+    tap("m-cancel", () => {
+      if (state.build) state.build = null;
+      else selection.clear();
+    });
+    setSheet("build");
   }
 
   function cycleIdle() {
@@ -2741,6 +2790,7 @@
   }
 
   function bind() {
+    bindDock();
     window.addEventListener("resize", resize);
     window.addEventListener("pagehide", saveDepots);
     window.addEventListener("keydown", (e) => {
@@ -3457,6 +3507,7 @@
         return worldToScreen(city.col + dc, city.row + dr);
       },
       fast: (s) => fast(s),
+      yardPos: () => { const c = state.yardCity || phx(); return { col: c.col, row: c.row }; },
       place: (kind, col, row) => placeBuilding(kind, col, row),
       train: (kind) => train(kind),
       focus: (col, row, zoom) => focus(col, row, zoom),

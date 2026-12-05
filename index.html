@@ -2,7 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>ZAPS EMPIRE</title>
     <link rel="icon" href="assets/brand/zaps-wordmark-only-red.svg?v=canon-1823" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -12,7 +14,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="vendor/usaciv/css/map.css?v=usaciv-map" />
-    <link rel="stylesheet" href="styles.css?v=r1" />
+    <link rel="stylesheet" href="styles.css?v=r2" />
   </head>
   <body>
     <script>
@@ -98,6 +100,7 @@
     <div id="district-view" hidden>
       <canvas id="district-canvas" aria-label="District map"></canvas>
       <aside id="district-card" class="panel">
+        <button id="district-fold" type="button" aria-expanded="true" aria-label="Fold the panel">▾</button>
         <button id="district-close" type="button">Back to country</button>
         <h2 id="district-name"></h2>
         <p id="district-demand"></p>
@@ -175,9 +178,15 @@
       <div id="cmd" aria-label="Command card"></div>
       <div id="notes" aria-label="Notifications"></div>
       <div id="age-banner" class="age-banner" hidden>FLEET AGE</div>
+      <nav id="m-dock" aria-label="Touch controls">
+        <button type="button" id="m-build" aria-expanded="true">Build</button>
+        <button type="button" id="m-info" aria-expanded="false">Info</button>
+        <button type="button" id="m-city" aria-expanded="false">City</button>
+        <button type="button" id="m-cancel" hidden>Cancel</button>
+      </nav>
     </div>
 
-    <script src="game.js?v=r1"></script>
-    <script type="module" src="map/boot.js?v=r1"></script>
+    <script src="game.js?v=r2"></script>
+    <script type="module" src="map/boot.js?v=r2"></script>
   </body>
 </html>

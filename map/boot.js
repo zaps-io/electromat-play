@@ -354,6 +354,9 @@ function main(bundle) {
     if (el) el.hidden = true;
     district.city = null;
   }
+  function districtScale(w, h) {
+    return Math.max(0.78, Math.min(1, Math.min(w / 620, h / 420)));
+  }
   function paintDistrict() {
     const canvas = $("district-canvas");
     const city = district.city;
@@ -364,8 +367,11 @@ function main(bundle) {
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     const ctx = canvas.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawDistrict(ctx, w, h, district.plan, district.lens, district.focus, {
+    // Small screens: lay the map out on a larger logical page and scale it down,
+    // so labels keep their spacing instead of piling up.
+    const k = districtScale(w, h);
+    ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
+    drawDistrict(ctx, w / k, h / k, district.plan, district.lens, district.focus, {
       ticks: new URLSearchParams(location.search).has("ticks"),
     });
     $("district-name").textContent = city.name;
@@ -893,6 +899,16 @@ function main(bundle) {
       btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
     });
     $("district-close").onclick = () => hideDistrict();
+    $("district-fold").onclick = () => {
+      const card = $("district-card");
+      const folded = card.classList.toggle("folded");
+      const btn = $("district-fold");
+      btn.textContent = folded ? "▴" : "▾";
+      btn.setAttribute("aria-expanded", folded ? "false" : "true");
+    };
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => { if (!$("district-view").hidden) paintDistrict(); }).observe($("district-canvas"));
+    }
     $("district-yard").onclick = () => {
       const site = siteOf(district.city);
       if (site?.owner !== 1) return;
@@ -926,7 +942,8 @@ function main(bundle) {
     $("district-canvas").addEventListener("click", (e) => {
       if (!district.plan) return;
       const rect = e.currentTarget.getBoundingClientRect();
-      const hit = hitDistrict(district.plan, rect.width, rect.height, e.clientX - rect.left, e.clientY - rect.top, district.focus);
+      const k = districtScale(rect.width, rect.height);
+      const hit = hitDistrict(district.plan, rect.width / k, rect.height / k, (e.clientX - rect.left) / k, (e.clientY - rect.top) / k, district.focus);
       if (!hit) return;
       if (hit.kind === "depot") {
         const city = district.city;
