@@ -1,7 +1,7 @@
 // Stylized district map. Geometry is baked from OpenStreetMap and simplified.
 // Map data (c) OpenStreetMap contributors. No business names, no map tiles.
 import { forecast } from "./charge.js";
-import { artImage } from "./art-slots.js?v=r5";
+import { artImage } from "./art-slots.js?v=r5b";
 
 // Cream veil strength per metro: busier textures get more, so labels stay readable.
 const VEIL = { "31080": 0.3, "35620": 0.22 };
@@ -715,7 +715,8 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
   }
   // 4. Route shields sit on their own route, away from every other route and from labels.
   const runsOf = (road) => subchains(road.pts, view.mercator ? 80000 : 150).map((run) => run.map((pt) => ptLoc(view, pt, w, h)));
-  const screenRoads = roads.filter((r) => r.ref).map((road) => ({ ref: road.ref, runs: runsOf(road) }));
+  // Every drawn road counts for clearance (unlabelled tollways too), only numbered routes get shields.
+  const screenRoads = roads.map((road, idx) => ({ ref: road.ref || `#${idx}`, runs: runsOf(road), named: !!road.ref }));
   const sepFrom = (x, y, ref) => {
     let best = 1e9;
     for (const sr of screenRoads) {
@@ -728,6 +729,7 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
   };
   const byRef = new Map();
   for (const sr of screenRoads) {
+    if (!sr.named) continue;
     for (const run of sr.runs) {
       let len = 0;
       for (let i = 1; i < run.length; i++) len += Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]);

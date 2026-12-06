@@ -55,7 +55,7 @@
     },
     {
       id: "district", title: "Reading a city",
-      text: "This is Phoenix up close, on the real freeways. Circles are charging demand: the bigger and darker, the more cars a day. The red square is your Zaps station. Dashed squares are open lots where you can add stations later. A rival's station is locked: it can never be taken over, so you grow into open lots instead.",
+      text: "Phoenix on its real freeways. Darker circles = more cars a day needing a charge. The red square is your Zaps station; dashed squares are open lots for future stations (rival stations stay theirs).",
       target: sel("#district-canvas"), next: "Got it",
     },
     {
@@ -66,7 +66,7 @@
     },
     {
       id: "hud", title: "Your yard",
-      text: "The bar at the top shows money ($), grid power in megawatts (⚡), permits, copper/steel, and your crews. The build bar lists what you can build. Greyed-out items unlock later or cost more than you have.",
+      text: "Top bar: money ($), grid power (⚡) and crews. The build bar below lists what you can build; grey items unlock later.",
       target: () => document.querySelector(".chips"), next: "Next",
     },
     {
@@ -79,7 +79,7 @@
     },
     {
       id: "crew", title: "Crews build it",
-      text: "A crew truck drives over and builds it. Watch the bar fill up. {tap} 4 at the top right to speed up time.",
+      text: "A crew truck drives over and builds it. {tap} 4 (top right) to run time 4× faster.",
       target: () => (E().speed && E().speed() < 4 ? $("spd-4") : null),
       check: () => count("dc") > 0 && done("dc") === count("dc"),
     },
@@ -92,7 +92,7 @@
     },
     {
       id: "fleet", title: "Grow to 4 chargers",
-      text: "To reach the next age you need 4 DC dispensers and a Warehouse. Build them now; crews finish them one by one ({tapl} 4 to speed up). The age plate at the top counts what's still missing. We topped up your budget so you don't have to wait.",
+      text: "The next age needs 4 DC dispensers and a Warehouse. Place them where the ring points; crews finish them one by one. The age plate shows what's missing. (Tutorial budget added.)",
       enter: () => E().grant && E().grant({ capital: 80000, copper: 40 }),
       target: () => {
         const gate = E().ageGate ? E().ageGate() : "";
@@ -113,7 +113,7 @@
     },
     {
       id: "aging", title: "Researching…",
-      text: "Research takes about a minute of game time. Keep the speed on 4 while you wait.",
+      text: "Research takes about a minute of game time (seconds at 4×). It unlocks power cabinets, batteries and lounges.",
       target: () => (E().speed && E().speed() < 4 ? $("spd-4") : $("age-plate")),
       check: () => (res().ageIndex || 0) >= 1,
     },
@@ -139,7 +139,7 @@
     },
     {
       id: "end", title: "You're ready",
-      text: "That's the loop: pick a city, place chargers, power them, let cars charge, and research the next age. Next goal: open a city and found a second station on an open lot. Cars and robotaxis come first; trucks (MCS bays) arrive later in the Megawatt age. Rival stations stay theirs, always. Replay this from the Tutorial button any time.",
+      text: "The loop: place chargers, power them, cars pay, research the next age. Next goal: open another city and found a station on an open lot. Replay this from the Tutorial button any time.",
       next: "Finish",
     },
   ];
@@ -193,7 +193,7 @@
     const next = $("coach-next");
     next.hidden = !s.next;
     next.textContent = s.next || "Next";
-    $("coach-back").hidden = i === 0 || !!s.check;
+    $("coach-back").hidden = i === 0;
     ui.coach.dataset.step = s.id;
     try { if (s.enter) s.enter(st); } catch (e) { console.warn("tutorial step", s.id, e); }
     tick();
@@ -221,7 +221,14 @@
     ring.style.width = `${w + 8}px`;
     ring.style.height = `${h + 8}px`;
     // Keep the coach card off the target: it sits at the bottom unless the target is low on screen.
-    ui.coach.classList.toggle("flip", y + h / 2 > window.innerHeight * 0.5 && h < window.innerHeight * 0.5);
+    // Measure both card positions and take the one that covers less of the target.
+    const over = (c) => Math.max(0, Math.min(c.right, x + w) - Math.max(c.left, x)) * Math.max(0, Math.min(c.bottom, y + h) - Math.max(c.top, y));
+    ui.coach.classList.remove("flip");
+    const low = over(ui.coach.getBoundingClientRect());
+    ui.coach.classList.add("flip");
+    const high = over(ui.coach.getBoundingClientRect());
+    const preferHigh = y + h / 2 > window.innerHeight * 0.5 && h < window.innerHeight * 0.5;
+    ui.coach.classList.toggle("flip", high < low || (high === low && preferHigh));
   }
 
   function tick() {

@@ -15,13 +15,13 @@ import { tips } from "../vendor/usaciv/js/ext/layers/tips.js";
 import { createEmpireLayer, empireSites } from "./sites.js";
 import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js";
 import { buildNetworkLenses } from "./network-lenses.js";
-import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r5";
-import { artImage, setArtSlot } from "./art-slots.js?v=r5";
+import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r5b";
+import { artImage, setArtSlot } from "./art-slots.js?v=r5b";
 
 const TOP = 40;
 const $ = (id) => document.getElementById(id);
 
-const DATA_V = "r5";
+const DATA_V = "r5b";
 async function loadJSON(name) {
   const r = await fetch(`data/map/${name}.json?v=${DATA_V}`);
   if (!r.ok) throw new Error(`data/map/${name}.json HTTP ${r.status}`);
@@ -400,8 +400,22 @@ function main(bundle) {
       district.fillPortrait = false;
       const [fw, fh] = district.plan.frame;
       const contentH = Math.min(h, (w * fh) / fw);
-      const z = Math.max(1, Math.min(2.2, (h * 0.96) / contentH));
-      district.view = { z, x: (w - w * z) / 2, y: (h - h * z) / 2 };
+      let z = Math.max(1, Math.min(2.2, (h * 0.96) / contentH));
+      let cx = w / 2, cy = h / 2;
+      const ds = district.plan.districts || [];
+      if (ds.length > 1) {
+        // Zoom in to fill the screen, but never so far that a district falls off the sides.
+        const lw = w / k, lh = h / k;
+        const sc = Math.min(lw / fw, lh / fh);
+        const xs = ds.map((d) => k * ((lw - fw * sc) / 2 + d.cx * sc));
+        const ys = ds.map((d) => k * ((lh - fh * sc) / 2 + (fh - d.cy) * sc));
+        const span = Math.max(...xs) - Math.min(...xs);
+        // (at least 1.5x so labels stay readable; pinch out to see the rest).
+        z = Math.max(Math.min(z, 1.5), Math.min(z, (w - 120) / Math.max(1, span)));
+        cx = (Math.max(...xs) + Math.min(...xs)) / 2;
+        cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+      }
+      district.view = { z, x: w / 2 - cx * z, y: h / 2 - cy * z };
     }
     clampDistrictView(w, h);
     const v = district.view;
