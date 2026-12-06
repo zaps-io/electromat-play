@@ -3616,6 +3616,31 @@
         time: state.time,
       }),
       factionName: FACTION_NAME,
+      // Tutorial helpers: a free spot for a kit (screen centre of its footprint) and a small grant.
+      suggestPad: (kind) => {
+        const city = state.yardCity || phx();
+        const spec = BUILD[kind];
+        if (!city || !spec) return null;
+        const offs = [];
+        for (let dr = -3; dr <= 3; dr++) for (let dc = -3; dc <= 3; dc++) offs.push([dc, dr]);
+        offs.sort((a, b) => Math.hypot(a[0] - 1, a[1] + 1) - Math.hypot(b[0] - 1, b[1] + 1));
+        for (const [dc, dr] of offs) {
+          const c = city.col + dc;
+          const r = city.row + dr;
+          if (fits(kind, c, r, FACTION.zaps)) {
+            const p = worldToScreen(c + 0.5, r + 0.5);
+            return { x: p.x, y: p.y, col: c, row: r };
+          }
+        }
+        return null;
+      },
+      grant: (cost) => {
+        for (const [k, v] of Object.entries(cost || {})) state.res[k] = Math.max(state.res[k] || 0, v);
+        syncHud();
+      },
+      kitsBuilt: (kind) => buildings.filter((b) => b.kind === kind && b.faction === FACTION.zaps).map((b) => !!b.done),
+      speed: () => state.speed,
+      aging: () => (state.aging ? Math.ceil(state.aging.left) : 0),
       ageGate: () => ageGate(),
       canFound: (id) => canFound(id),
       foundSite: (id) => foundSite(id),
