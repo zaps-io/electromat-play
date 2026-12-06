@@ -1409,7 +1409,7 @@
     }[b];
     if (plot >= 0 && cities[plot].owner === FACTION.zaps && (b === GRAVEL || b === ROAD)) {
       if (state.age >= 2) pal = [[168, 164, 156], [184, 180, 172], [150, 146, 140]];
-      else if (state.age >= 1) pal = [[74, 76, 82], [62, 64, 70], [90, 92, 96]];
+      else if (state.age >= 1) pal = [[122, 124, 128], [110, 112, 118], [136, 138, 142]]; // fresh asphalt, light enough for dark kits to read
     }
     const base = pal[(n * pal.length) | 0];
     const lift = ((n - 0.5) * 14 + (n2 - 0.5) * 8) | 0;
@@ -1555,7 +1555,7 @@
             poly(g, pts);
             g.clip();
             g.globalCompositeOperation = "overlay";
-            g.globalAlpha = state.age >= 1 ? 0.75 : 0.45;
+            g.globalAlpha = state.age >= 1 ? 0.35 : 0.3;
             g.fillStyle = groundPat;
             g.fillRect(pts[0].x - TW, pts[0].y - TH, TW * 2, TH * 2);
             g.restore();
@@ -2222,12 +2222,14 @@
       const p = iso(b.col + b.w / 2, b.row + b.h / 2);
       const col = b.kind === "bess" || b.kind === "mcs" ? "0,212,245" : "232,154,46";
       const y = p.y - 18;
-      const rad = g.createRadialGradient(p.x, y, 2, p.x, y, 48);
-      rad.addColorStop(0, `rgba(${col},0.95)`);
+      // Additive light: neighbouring kits overlap, so keep each glow soft or a row of chargers
+      // blows out into a white-yellow blob that reads as a fire.
+      const rad = g.createRadialGradient(p.x, y, 2, p.x, y, 34);
+      rad.addColorStop(0, `rgba(${col},0.5)`);
       rad.addColorStop(1, `rgba(${col},0)`);
       g.fillStyle = rad;
       g.beginPath();
-      g.arc(p.x, y, 48, 0, Math.PI * 2);
+      g.arc(p.x, y, 34, 0, Math.PI * 2);
       g.fill();
     }
   }
@@ -2329,7 +2331,9 @@
     ctx.drawImage(fogCanvas, ORIGIN_X, ORIGIN_Y);
     drawShimmer(ctx);
     if (state.age >= 1) {
-      ctx.fillStyle = state.age >= 2 ? "rgba(198,194,186,0.72)" : "rgba(52,54,60,0.78)";
+      // Yard slab: fresh asphalt in the Fleet age, concrete later. The old near-black asphalt swallowed the
+      // dark dispensers, cabinet and BESS, so the Fleet-age compound read as a black hole.
+      ctx.fillStyle = state.age >= 2 ? "rgba(198,194,186,0.72)" : "rgba(128,130,134,0.74)";
       for (const city of cities) {
         if (city.owner !== FACTION.zaps || !tileSeen(city.col, city.row)) continue;
         poly(ctx, [
@@ -2384,7 +2388,7 @@
     drawGhost(ctx);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (isNight()) {
-      ctx.fillStyle = "rgba(10,16,40,0.5)";
+      ctx.fillStyle = "rgba(10,16,40,0.3)";
       ctx.fillRect(0, 0, w, h);
     }
     ctx.setTransform(camera.zoom, 0, 0, camera.zoom, camera.x, camera.y);
@@ -2876,9 +2880,11 @@
         timer = setTimeout(() => {
           timer = 0;
           if (!one || one.moved || pts.size !== 1) return;
+          // In build mode a slow press still places on release (first-timers press and hold);
+          // the Cancel button disarms the kit. Elsewhere a long press is the right-click command.
+          if (state.build) return;
           one.long = true;
-          if (state.build) state.build = null;
-          else commandAt(one.x, one.y);
+          commandAt(one.x, one.y);
           if (navigator.vibrate) navigator.vibrate(15);
           syncHud();
         }, 520);
@@ -3624,9 +3630,18 @@
         const city = state.yardCity || phx();
         const spec = BUILD[kind];
         if (!city || !spec) return null;
+        // Canonical compound first (the dressed-compound layout: a dispenser row, lounge by the HQ,
+        // power at the back), then the nearest free spot that doesn't jam against another kit.
+        const PREF = {
+          dc: [[2, -3], [3, -3], [-3, 2], [-3, 3], [3, 2], [2, 3], [0, 3]], bess: [[0, -3], [-2, -3]],
+          lounge: [[0, -1]], warehouse: [[2, -1]], mcs: [[-3, 1]], market: [[0, 2]], substation: [[2, 1], [-2, 2]],
+        };
+        const crowd = (dc, dr) => buildings.filter((b) => Math.abs(b.col + b.w / 2 - (city.col + dc + 0.5)) < 1.6 && Math.abs(b.row + b.h / 2 - (city.row + dr + 0.5)) < 1.6).length;
         const offs = [];
         for (let dr = -3; dr <= 3; dr++) for (let dc = -3; dc <= 3; dc++) offs.push([dc, dr]);
-        offs.sort((a, b) => Math.hypot(a[0] - 1, a[1] + 1) - Math.hypot(b[0] - 1, b[1] + 1));
+        const score = (o) => Math.hypot(o[0] - 1, o[1] + 1) + crowd(o[0], o[1]) * 1.5;
+        offs.sort((a, b) => score(a) - score(b));
+        offs.unshift(...(PREF[kind] || []));
         for (const [dc, dr] of offs) {
           const c = city.col + dc;
           const r = city.row + dr;
@@ -3694,7 +3709,7 @@
       yardPos: () => { const c = state.yardCity || phx(); return { col: c.col, row: c.row }; },
       place: (kind, col, row) => placeBuilding(kind, col, row),
       train: (kind) => train(kind),
-      focus: (col, row, zoom) => focus(col, row, zoom),
+      focus: (col, row, zoom, lift) => focus(col, row, zoom, lift || 0),
       prepFleet: () => prepFleet(),
     };
   }

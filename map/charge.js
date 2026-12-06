@@ -55,7 +55,9 @@ export function stampCharge(cities, sites, bag) {
   for (const city of cities) {
     const site = byCity.get(city.id);
     let stats = demandOf(city);
-    if (site?.owner === 1) {
+    // Zaps sites show their own served/day once charging starts; until then the metro's demand
+    // (a fresh Phoenix banner read "0/d" while the tutorial said the number is cars needing a charge).
+    if (site?.owner === 1 && (bag?.served || 0) > 0) {
       const chargers = site.kits?.dc || 0;
       const mw = Math.round(chargers * 0.15 * 10) / 10;
       const cars = live ? Math.round((bag.served || 0) / day) : (bag.served || 0);

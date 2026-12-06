@@ -1,7 +1,7 @@
 // Stylized district map. Geometry is baked from OpenStreetMap and simplified.
 // Map data (c) OpenStreetMap contributors. No business names, no map tiles.
-import { forecast } from "./charge.js";
-import { artImage } from "./art-slots.js?v=r6";
+import { forecast } from "./charge.js?v=r7";
+import { artImage } from "./art-slots.js?v=r7";
 
 // Cream veil strength per metro: busier textures get more, so labels stay readable.
 const VEIL = { "31080": 0.3, "35620": 0.22 };
@@ -356,12 +356,16 @@ function commit(ctx, name, stat, withStat, size, box, cx, cy, radius, placed) {
     // Leader from the district centre to the nearest edge of the label.
     const ex = Math.max(x, Math.min(cx, x + box.w));
     const ey = Math.max(y, Math.min(cy, y + box.h));
-    ctx.strokeStyle = "rgba(30, 30, 36, 0.6)";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(30, 30, 36, 0.8)";
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(ex, ey);
     ctx.stroke();
+    ctx.fillStyle = "#1e1e24";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 2.6, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.font = `600 ${size}px Palatino, Georgia, serif`;
   ink(ctx, name, x, y + size);
@@ -687,9 +691,11 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
   const markers = [];
   for (const lot of plan.lots) {
     const [x, y] = locate(view, lot.x, lot.y, w, h);
-    ctx.strokeStyle = "#00d4f5";
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([5, 4]);
+    ctx.fillStyle = "rgba(245, 240, 232, 0.85)";
+    ctx.fillRect(x - 12, y - 8, 24, 16);
+    ctx.strokeStyle = "#0a7f99";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 3]);
     ctx.strokeRect(x - 12, y - 8, 24, 16);
     ctx.setLineDash([]);
     placed.push({ x: x - 13, y: y - 9, w: 26, h: 18 });
@@ -697,9 +703,14 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
   }
   for (const pin of plan.depots || []) {
     const [x, y] = locate(view, pin.x, pin.y, w, h);
+    // Zaps red on a red demand circle vanished: give the station a dark rim and a white keyline.
+    ctx.fillStyle = "#1e1e24";
+    ctx.fillRect(x - 10, y - 10, 20, 20);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x - 8.5, y - 8.5, 17, 17);
     ctx.fillStyle = "#e63225";
     ctx.fillRect(x - 7, y - 7, 14, 14);
-    placed.push({ x: x - 8, y: y - 8, w: 16, h: 16 });
+    placed.push({ x: x - 11, y: y - 11, w: 22, h: 22 });
     markers.push({ text: pin.name === "Downtown" ? "Zaps station" : `Zaps · ${pin.name}`, x, y, r: 9 });
   }
   if (plan.rival) {
@@ -712,6 +723,8 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
     placed.push({ x: x - 8, y: y - 8, w: 16, h: 16 });
     markers.push({ text: `${plan.rival.name} · locked`, x, y, r: 9 });
   }
+  // Keep every district centre clear, so a name never sits on a neighbour's circle and reads as its label.
+  plan.districts.forEach((d) => placed.push({ x: d._p[0] - 9, y: d._p[1] - 9, w: 18, h: 18 }));
   // 2. District names, most important first (Zaps depots, then the biggest demand).
   const order = plan.districts.map((d, i) => i).sort((a, b) => {
     const da = plan.depots?.some((p) => p.district === plan.districts[a].id) ? 1 : 0;
