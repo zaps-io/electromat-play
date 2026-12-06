@@ -15,13 +15,13 @@ import { tips } from "../vendor/usaciv/js/ext/layers/tips.js";
 import { createEmpireLayer, empireSites } from "./sites.js";
 import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js";
 import { buildNetworkLenses } from "./network-lenses.js";
-import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r5b";
-import { artImage, setArtSlot } from "./art-slots.js?v=r5b";
+import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r6";
+import { artImage, setArtSlot } from "./art-slots.js?v=r6";
 
 const TOP = 40;
 const $ = (id) => document.getElementById(id);
 
-const DATA_V = "r5b";
+const DATA_V = "r6";
 async function loadJSON(name) {
   const r = await fetch(`data/map/${name}.json?v=${DATA_V}`);
   if (!r.ok) throw new Error(`data/map/${name}.json HTTP ${r.status}`);
@@ -396,27 +396,6 @@ function main(bundle) {
     // Small screens: lay the map out on a larger logical page and scale it down,
     // so labels keep their spacing instead of piling up.
     const k = districtScale(w, h);
-    if (district.fillPortrait && district.plan.frame) {
-      district.fillPortrait = false;
-      const [fw, fh] = district.plan.frame;
-      const contentH = Math.min(h, (w * fh) / fw);
-      let z = Math.max(1, Math.min(2.2, (h * 0.96) / contentH));
-      let cx = w / 2, cy = h / 2;
-      const ds = district.plan.districts || [];
-      if (ds.length > 1) {
-        // Zoom in to fill the screen, but never so far that a district falls off the sides.
-        const lw = w / k, lh = h / k;
-        const sc = Math.min(lw / fw, lh / fh);
-        const xs = ds.map((d) => k * ((lw - fw * sc) / 2 + d.cx * sc));
-        const ys = ds.map((d) => k * ((lh - fh * sc) / 2 + (fh - d.cy) * sc));
-        const span = Math.max(...xs) - Math.min(...xs);
-        // (at least 1.5x so labels stay readable; pinch out to see the rest).
-        z = Math.max(Math.min(z, 1.5), Math.min(z, (w - 120) / Math.max(1, span)));
-        cx = (Math.max(...xs) + Math.min(...xs)) / 2;
-        cy = (Math.max(...ys) + Math.min(...ys)) / 2;
-      }
-      district.view = { z, x: w / 2 - cx * z, y: h / 2 - cy * z };
-    }
     clampDistrictView(w, h);
     const v = district.view;
     ctx.setTransform(dpr * k * v.z, 0, 0, dpr * k * v.z, dpr * v.x, dpr * v.y);
@@ -473,7 +452,6 @@ function main(bundle) {
       fold.textContent = portraitPhone ? "▴" : "▾";
       fold.setAttribute("aria-expanded", portraitPhone ? "false" : "true");
     }
-    district.fillPortrait = !!portraitPhone;
     const view = $("district-view");
     view.hidden = false;
     requestAnimationFrame(() => paintDistrict());
@@ -721,8 +699,23 @@ function main(bundle) {
     requestDraw();
   }
 
+  // Banners are small on a phone map: touch devices get at least a 44x44 px tap area around each one.
+  const coarse = () => window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  function hitRect(h) {
+    if (!coarse()) return { x: h.x, y: h.y, w: h.w, h: h.h };
+    const w = Math.max(44, h.w);
+    const hh = Math.max(44, h.h);
+    return { x: h.x - (w - h.w) / 2, y: h.y - (hh - h.h) / 2, w, h: hh };
+  }
   function hitBanner(mx, my) {
-    return hits.find((h) => mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h)?.city || null;
+    let best = null;
+    for (const h of hits) {
+      const r = hitRect(h);
+      if (mx < r.x || mx > r.x + r.w || my < r.y || my > r.y + r.h) continue;
+      const d = Math.hypot(mx - (h.x + h.w / 2), my - (h.y + h.h / 2));
+      if (!best || d < best.d) best = { d, city: h.city };
+    }
+    return best?.city || null;
   }
   function hoverAt(mx, my) {
     const city = hitBanner(mx, my);
@@ -1279,8 +1272,9 @@ function main(bundle) {
     repaintDistrict: () => { if (district.city && district.plan && !$("district-view").hidden) paintDistrict(); },
     scale: () => cam.scale,
     districtView: () => ({ ...district.view }),
-    bannerRect: (id) => { const h = hits.find((b) => b.city && b.city.id === id); return h ? { x: h.x, y: h.y, w: h.w, h: h.h } : null; },
+    bannerRect: (id) => { const h = hits.find((b) => b.city && b.city.id === id); return h ? hitRect(h) : null; },
     focusCity: (id, scale) => { const c = cities.find((x) => x.id === id); if (c) flyTo(c.x, c.y, scale || Math.max(cam.scale, cam.fitScale * 2.2), 500); return !!c; },
+    districtCovers: () => !!district.plan?._covers,
     districtOpen: () => (district.city && !$("district-view").hidden ? district.city.id : null),
     advisorsOpen: () => !$("advisors").hidden,
     districtReady: () => !!(district.plan && (!layouts[district.city?.id]?.geo || layouts[district.city?.id]?.roads)),

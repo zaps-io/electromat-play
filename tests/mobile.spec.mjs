@@ -121,3 +121,31 @@ for (const [name, device] of phones) {
     });
   });
 }
+
+for (const [name, dev] of phones) {
+  test.describe(`${name} round 6`, () => {
+    const { defaultBrowserType, ...d } = dev;
+    test.use(d);
+    test(`${name}: district map fills the screen, US banner is a 44px target`, async ({ page }) => {
+      await page.goto("/?tutorial=0");
+      await page.waitForFunction(() => window.__MAP__?.ready);
+      // US map: the banner tap area is at least 44x44 CSS px
+      await page.evaluate(() => { window.__MAP__.focusCity("38060"); window.__MAP__.selectCity("38060"); });
+      await page.waitForTimeout(900);
+      const r = await page.evaluate(() => window.__MAP__.bannerRect("38060"));
+      expect(r.w).toBeGreaterThanOrEqual(44);
+      expect(r.h).toBeGreaterThanOrEqual(44);
+      // District maps: the baked frame covers the whole canvas, no empty bands, no clipped page
+      for (const id of ["26420", "31080", "35620", "38060"]) {
+        await page.evaluate((i) => window.__MAP__.openCity(i), id);
+        await page.waitForFunction(() => window.__MAP__.districtReady(), null, { timeout: 15000 });
+        await page.waitForTimeout(500);
+        expect(await page.evaluate(() => window.__MAP__.districtCovers()), `district ${id} covers canvas`).toBe(true);
+        await page.evaluate(() => document.getElementById("district-close").click());
+        await page.waitForTimeout(250);
+      }
+      const sw = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+      expect(sw[0]).toBeLessThanOrEqual(sw[1] + 1);
+    });
+  });
+}

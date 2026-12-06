@@ -1,7 +1,7 @@
 // Stylized district map. Geometry is baked from OpenStreetMap and simplified.
 // Map data (c) OpenStreetMap contributors. No business names, no map tiles.
 import { forecast } from "./charge.js";
-import { artImage } from "./art-slots.js?v=r5b";
+import { artImage } from "./art-slots.js?v=r6";
 
 // Cream veil strength per metro: busier textures get more, so labels stay readable.
 const VEIL = { "31080": 0.3, "35620": 0.22 };
@@ -109,6 +109,7 @@ export function cityPlan(city, site, layout, extras = []) {
     proj: merc ? "mercator" : "",
     frame: layout?.frame || null,
     bounds: layout?.bounds || null,
+    core: layout?.core || null,
     grid: layout?.grid || null,
   };
 }
@@ -143,7 +144,21 @@ function asRoad(road) {
 
 export function viewFor(plan) {
   if (plan.proj === "mercator" && plan.frame) {
-    return { mercator: true, fw: plan.frame[0], fh: plan.frame[1], bounds: plan.bounds };
+    const [fw, fh] = plan.frame;
+    const core = plan.core || [0, 0, fw, fh];
+    // Zoom to the districts (plus room for their labels) instead of the whole 4:3 core.
+    const ds = plan.districts || [];
+    let focus = { cx: core[0] + core[2] / 2, cy: core[1] + core[3] / 2, cw: core[2], ch: core[3] };
+    if (ds.length) {
+      const xs = ds.map((d) => d.cx);
+      const ys = ds.map((d) => d.cy);
+      const sx = Math.max(...xs) - Math.min(...xs);
+      const sy = Math.max(...ys) - Math.min(...ys);
+      const cw = Math.min(core[2], Math.max(core[2] * 0.4, sx * 1.35 + core[2] * 0.12));
+      const ch = Math.min(core[3], Math.max(core[3] * 0.4, sy * 1.35 + core[3] * 0.12));
+      focus = { cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2, cw, ch };
+    }
+    return { mercator: true, fw, fh, bounds: plan.bounds, core, focus };
   }
   const ds = plan.districts || [];
   let minx = 1;
@@ -163,10 +178,16 @@ export function viewFor(plan) {
 
 function locate(view, u, v, w, h) {
   if (view.mercator) {
-    const scale = Math.min(w / view.fw, h / view.fh);
-    const ox = (w - view.fw * scale) / 2;
-    const oy = (h - view.fh * scale) / 2;
-    return [ox + u * scale, oy + (view.fh - v) * scale];
+    // The 4:3 core (all districts) is fitted to the canvas; the rest of the baked frame fills the
+    // spare height on phones and the spare width on wide screens, so there are no empty bands.
+    const { cx, cy, cw, ch } = view.focus;
+    const scale = Math.min(w / cw, h / ch);
+    const vw = w / scale;
+    const vh = h / scale;
+    // Keep the window inside the baked frame so no band is left empty.
+    const mx = vw >= view.fw ? view.fw / 2 : Math.max(vw / 2, Math.min(view.fw - vw / 2, cx));
+    const my = vh >= view.fh ? view.fh / 2 : Math.max(vh / 2, Math.min(view.fh - vh / 2, cy));
+    return [w / 2 + (u - mx) * scale, h / 2 + (my - v) * scale];
   }
   const nx = (u - view.minx) / Math.max(0.08, view.maxx - view.minx);
   const ny = (v - view.miny) / Math.max(0.08, view.maxy - view.miny);
@@ -429,10 +450,14 @@ function mileBasemap(ctx, view, plan, w, h) {
   for (let gy = y0; gy <= view.fh + step; gy += step) if (gy >= -step) ys.push(gy);
   ctx.save();
   for (let i = 0; i < xs.length - 1; i++) {
+    const ax = locate(view, xs[i], 0, w, h)[0];
+    const bx = locate(view, xs[i + 1], 0, w, h)[0];
+    if (Math.max(ax, bx) < 0 || Math.min(ax, bx) > w) continue;
     for (let j = 0; j < ys.length - 1; j++) {
       if (((i + j) & 1) === 0) continue;
       const a = locate(view, xs[i], ys[j], w, h);
       const b = locate(view, xs[i + 1], ys[j + 1], w, h);
+      if (Math.max(a[1], b[1]) < 0 || Math.min(a[1], b[1]) > h) continue;
       ctx.fillStyle = "rgba(30, 30, 36, 0.04)";
       ctx.fillRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
     }
@@ -508,7 +533,9 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
   const view = viewFor(plan);
   ctx.clearRect(0, 0, w, h);
   // Generated ground textures are keyed by metro id. Metros without one keep the vector base.
-  const base = artImage("districtBase", plan.cityId);
+  // One consistent vector style for every metro. The painted ground textures stay in the repo and can be
+  // switched back on with ?art=1 (they only cover the 4:3 core).
+  const base = new URLSearchParams(location.search).has("art") ? artImage("districtBase", plan.cityId) : null;
   if (base) {
     // Cover-fit into the baked frame (or the whole canvas for unframed plans) so the texture is
     // never stretched and never runs past the data. Roads, water and labels are drawn on top.
@@ -567,6 +594,12 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
     ctx.clip();
   };
   const unclip = () => { if (view.mercator) ctx.restore(); };
+  if (view.mercator) {
+    // Test hook: does the baked frame cover the whole canvas (no empty bands)?
+    const a = locate(view, 0, view.fh, w, h);
+    const b = locate(view, view.fw, 0, w, h);
+    plan._covers = a[0] <= 0.5 && a[1] <= 0.5 && b[0] >= w - 0.5 && b[1] >= h - 0.5;
+  }
   clipToFrame();
   if (plan.parks && plan.parks.length) {
     // Large named parks (Central Park, Prospect Park, Griffith Park...) from OSM.
