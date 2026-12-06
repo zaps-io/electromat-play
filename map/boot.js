@@ -15,14 +15,15 @@ import { tips } from "../vendor/usaciv/js/ext/layers/tips.js";
 import { createEmpireLayer, empireSites } from "./sites.js";
 import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js";
 import { buildNetworkLenses } from "./network-lenses.js";
-import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r4";
-import { artImage, setArtSlot } from "./art-slots.js?v=r4";
+import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r5";
+import { artImage, setArtSlot } from "./art-slots.js?v=r5";
 
 const TOP = 40;
 const $ = (id) => document.getElementById(id);
 
+const DATA_V = "r5";
 async function loadJSON(name) {
-  const r = await fetch(`data/map/${name}.json`);
+  const r = await fetch(`data/map/${name}.json?v=${DATA_V}`);
   if (!r.ok) throw new Error(`data/map/${name}.json HTTP ${r.status}`);
   return r.json();
 }
@@ -34,6 +35,19 @@ function empire() {
 function main(bundle) {
   const { world, cities, nation, lenses, empire: pack, infrastructure, trade, districts: districtPack } = bundle;
   const layouts = districtPack?.cities || {};
+  // Street, water and park geometry lives in one small file per metro (data/map/geo/<id>.json),
+  // fetched the first time that district opens, so the boot payload stays light.
+  function ensureGeo(id) {
+    const lay = layouts[id];
+    if (!lay || lay.roads || !lay.geo) return Promise.resolve(lay);
+    if (!lay.geoLoading) {
+      lay.geoLoading = fetch(`data/map/geo/${id}.json?v=${DATA_V}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((g) => { if (g) Object.assign(lay, g); return lay; })
+        .catch(() => lay);
+    }
+    return lay.geoLoading;
+  }
   const lensFile = lenses && Array.isArray(lenses.lenses) ? lenses : { groups: [], lenses: [] };
   const w = prepareWorld(world, cities, {});
   lensFile.groups = [...(lensFile.groups || []), { id: "network", name: "Charging" }];
@@ -382,6 +396,13 @@ function main(bundle) {
     // Small screens: lay the map out on a larger logical page and scale it down,
     // so labels keep their spacing instead of piling up.
     const k = districtScale(w, h);
+    if (district.fillPortrait && district.plan.frame) {
+      district.fillPortrait = false;
+      const [fw, fh] = district.plan.frame;
+      const contentH = Math.min(h, (w * fh) / fw);
+      const z = Math.max(1, Math.min(2.2, (h * 0.96) / contentH));
+      district.view = { z, x: (w - w * z) / 2, y: (h - h * z) / 2 };
+    }
     clampDistrictView(w, h);
     const v = district.view;
     ctx.setTransform(dpr * k * v.z, 0, 0, dpr * k * v.z, dpr * v.x, dpr * v.y);
@@ -418,9 +439,27 @@ function main(bundle) {
     const site = siteOf(city);
     const extras = (empire()?.depots?.(site?.id) || []).filter((d) => d.id !== site?.id);
     district.plan = cityPlan(city, site, layouts[city.id], extras);
+    if (layouts[city.id]?.geo && !layouts[city.id].roads) {
+      ensureGeo(city.id).then(() => {
+        if (district.city !== city) return;
+        district.plan = cityPlan(city, site, layouts[city.id], extras);
+        paintDistrict();
+      });
+    }
     district.lens = "demand";
     district.focus = focus || "";
     district.view = { z: 1, x: 0, y: 0 };
+    // Phones in portrait: the district list starts folded so the map gets the screen,
+    // and the 4:3 map opens zoomed to fill the canvas height (pinch/drag to look around).
+    const portraitPhone = window.matchMedia && window.matchMedia("(max-width: 760px) and (min-height: 521px)").matches;
+    {
+      const card = $("district-card");
+      const fold = $("district-fold");
+      card.classList.toggle("folded", !!portraitPhone);
+      fold.textContent = portraitPhone ? "▴" : "▾";
+      fold.setAttribute("aria-expanded", portraitPhone ? "false" : "true");
+    }
+    district.fillPortrait = !!portraitPhone;
     const view = $("district-view");
     view.hidden = false;
     requestAnimationFrame(() => paintDistrict());
@@ -1226,6 +1265,11 @@ function main(bundle) {
     repaintDistrict: () => { if (district.city && district.plan && !$("district-view").hidden) paintDistrict(); },
     scale: () => cam.scale,
     districtView: () => ({ ...district.view }),
+    bannerRect: (id) => { const h = hits.find((b) => b.city && b.city.id === id); return h ? { x: h.x, y: h.y, w: h.w, h: h.h } : null; },
+    focusCity: (id, scale) => { const c = cities.find((x) => x.id === id); if (c) flyTo(c.x, c.y, scale || Math.max(cam.scale, cam.fitScale * 2.2), 500); return !!c; },
+    districtOpen: () => (district.city && !$("district-view").hidden ? district.city.id : null),
+    advisorsOpen: () => !$("advisors").hidden,
+    districtReady: () => !!(district.plan && (!layouts[district.city?.id]?.geo || layouts[district.city?.id]?.roads)),
   };
 }
 

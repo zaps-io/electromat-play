@@ -1,7 +1,7 @@
 // Stylized district map. Geometry is baked from OpenStreetMap and simplified.
 // Map data (c) OpenStreetMap contributors. No business names, no map tiles.
 import { forecast } from "./charge.js";
-import { artImage } from "./art-slots.js?v=r4";
+import { artImage } from "./art-slots.js?v=r5";
 
 // Cream veil strength per metro: busier textures get more, so labels stay readable.
 const VEIL = { "31080": 0.3, "35620": 0.22 };
@@ -636,13 +636,16 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
   });
   const roads = (plan.roads || []).map(asRoad).filter((r) => r.pts && r.pts.length > 1);
   clipToFrame();
-  for (const road of roads) {
-    ctx.strokeStyle = road.k === "a" ? "rgba(30, 30, 36, 0.28)" : "rgba(30, 30, 36, 0.45)";
-    ctx.lineWidth = road.k === "a" ? 4 : 9;
-    strokeChain(ctx, view, w, h, road.pts);
-    ctx.strokeStyle = road.k === "a" ? "#6b5a3e" : "#e89a2e";
-    ctx.lineWidth = road.k === "a" ? 2.2 : 4.6;
-    strokeChain(ctx, view, w, h, road.pts);
+  // Casings first, then cores, arterials under freeways, so parallel or crossing roads join cleanly.
+  const ordered = [...roads.filter((r) => r.k === "a"), ...roads.filter((r) => r.k !== "a")];
+  for (const [kind, casing, core] of [["a", 4, 2.2], ["f", 9, 4.6]]) {
+    const set = ordered.filter((r) => (r.k === "a") === (kind === "a"));
+    ctx.strokeStyle = kind === "a" ? "rgba(30, 30, 36, 0.28)" : "rgba(30, 30, 36, 0.45)";
+    ctx.lineWidth = casing;
+    for (const road of set) strokeChain(ctx, view, w, h, road.pts);
+    ctx.strokeStyle = kind === "a" ? "#6b5a3e" : "#e89a2e";
+    ctx.lineWidth = core;
+    for (const road of set) strokeChain(ctx, view, w, h, road.pts);
   }
   unclip();
   const placed = [];
