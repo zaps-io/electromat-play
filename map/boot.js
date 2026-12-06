@@ -15,8 +15,8 @@ import { tips } from "../vendor/usaciv/js/ext/layers/tips.js";
 import { createEmpireLayer, empireSites } from "./sites.js";
 import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js";
 import { buildNetworkLenses } from "./network-lenses.js";
-import { cityPlan, drawDistrict, hitDistrict } from "./district.js";
-import { artImage, setArtSlot } from "./art-slots.js";
+import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r3";
+import { artImage, setArtSlot } from "./art-slots.js?v=r3";
 
 const TOP = 40;
 const $ = (id) => document.getElementById(id);
@@ -348,7 +348,19 @@ function main(bundle) {
     if (demand) demand.textContent = line;
   }
 
-  const district = { city: null, plan: null, lens: "demand", focus: "" };
+  const district = { city: null, plan: null, lens: "demand", focus: "", view: { z: 1, x: 0, y: 0 }, lastPan: 0 };
+  // Pinch/drag zoom on the district map (touch). z=1 is the fitted map.
+  function clampDistrictView(w, h) {
+    const v = district.view;
+    v.z = Math.max(1, Math.min(4, v.z));
+    v.x = Math.min(0, Math.max(w - w * v.z, v.x));
+    v.y = Math.min(0, Math.max(h - h * v.z, v.y));
+  }
+  function districtPoint(rect, cx, cy) {
+    const k = districtScale(rect.width, rect.height);
+    const v = district.view;
+    return { k, x: (cx - rect.left - v.x) / (k * v.z), y: (cy - rect.top - v.y) / (k * v.z) };
+  }
   function hideDistrict() {
     const el = $("district-view");
     if (el) el.hidden = true;
@@ -370,7 +382,9 @@ function main(bundle) {
     // Small screens: lay the map out on a larger logical page and scale it down,
     // so labels keep their spacing instead of piling up.
     const k = districtScale(w, h);
-    ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
+    clampDistrictView(w, h);
+    const v = district.view;
+    ctx.setTransform(dpr * k * v.z, 0, 0, dpr * k * v.z, dpr * v.x, dpr * v.y);
     drawDistrict(ctx, w / k, h / k, district.plan, district.lens, district.focus, {
       ticks: new URLSearchParams(location.search).has("ticks"),
     });
@@ -406,6 +420,7 @@ function main(bundle) {
     district.plan = cityPlan(city, site, layouts[city.id], extras);
     district.lens = "demand";
     district.focus = focus || "";
+    district.view = { z: 1, x: 0, y: 0 };
     const view = $("district-view");
     view.hidden = false;
     requestAnimationFrame(() => paintDistrict());
@@ -741,13 +756,47 @@ function main(bundle) {
     }, { passive: false });
   let drag = null;
   let lastClick = { t: 0, city: null };
+    // Two-finger pinch on the country map (one finger keeps panning via drag).
+    const touchPts = new Map();
+    let pinch = null;
+    const pinchMid = () => {
+      const [a, b] = [...touchPts.values()];
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) };
+    };
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "touch" || !document.body.classList.contains("view-map")) return;
+      touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touchPts.size === 2) { pinch = pinchMid(); if (drag) drag.moved = true; }
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "touch" || !touchPts.has(e.pointerId)) return;
+      touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (drag && drag.id === e.pointerId) { drag.x = e.clientX; drag.y = e.clientY; }
+      if (touchPts.size < 2 || !pinch) return;
+      const m = pinchMid();
+      cam.panBy(m.x - pinch.x, m.y - pinch.y);
+      cam.zoomBy(m.x, m.y, m.d / pinch.d);
+      pinch = m;
+      userMoved = true;
+      hideTooltip();
+      requestDraw();
+    });
+    const touchEnd = (e) => {
+      if (!touchPts.delete(e.pointerId)) return;
+      if (touchPts.size < 2) { if (pinch) scheduleHash(); pinch = null; }
+    };
+    canvas.addEventListener("pointerup", touchEnd);
+    canvas.addEventListener("pointercancel", touchEnd);
     canvas.addEventListener("pointerdown", (e) => {
       if (!document.body.classList.contains("view-map") || e.button !== 0) return;
+      if (drag && touchPts.size > 1) return;
       drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
       canvas.setPointerCapture(e.pointerId);
     });
     canvas.addEventListener("pointermove", (e) => {
       if (!document.body.classList.contains("view-map")) return;
+      if (pinch) return;
+      if (drag && e.pointerId !== drag.id) return;
       if (drag && (drag.moved || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4)) {
         drag.moved = true;
         cam.panBy(e.clientX - drag.x, e.clientY - drag.y);
@@ -763,6 +812,7 @@ function main(bundle) {
     });
     canvas.addEventListener("pointerup", (e) => {
       if (!drag || e.button !== 0) return;
+      if (e.pointerId !== drag.id) return;
     const moved = drag.moved;
     drag = null;
     if (moved) { scheduleHash(); return; }
@@ -909,6 +959,53 @@ function main(bundle) {
     if (window.ResizeObserver) {
       new ResizeObserver(() => { if (!$("district-view").hidden) paintDistrict(); }).observe($("district-canvas"));
     }
+    {
+      const dc = $("district-canvas");
+      const pts = new Map();
+      let last = null;
+      const mid = () => {
+        const a = [...pts.values()];
+        if (a.length === 1) return { x: a[0].x, y: a[0].y, d: 0 };
+        return { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.max(20, Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y)) };
+      };
+      let moved = 0;
+      dc.addEventListener("pointerdown", (e) => {
+        if (e.pointerType !== "touch") return;
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pts.size === 1) moved = 0;
+        last = mid();
+      });
+      dc.addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "touch" || !pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const m = mid();
+        if (!last || (pts.size >= 2) !== (last.d > 0)) { last = m; return; }
+        const rect = dc.getBoundingClientRect();
+        const v = district.view;
+        const dx = m.x - last.x;
+        const dy = m.y - last.y;
+        moved += Math.abs(dx) + Math.abs(dy);
+        if (pts.size === 1 && moved < 10 && v.z <= 1) return;
+        if (pts.size === 1 && v.z <= 1) { last = m; return; }
+        const f = m.d && last.d ? m.d / last.d : 1;
+        const ax = m.x - rect.left;
+        const ay = m.y - rect.top;
+        const z = Math.max(1, Math.min(4, v.z * f));
+        const r = z / v.z;
+        v.x = ax - (ax - v.x - dx) * r;
+        v.y = ay - (ay - v.y - dy) * r;
+        v.z = z;
+        last = m;
+        if (moved > 10 || pts.size > 1) district.lastPan = performance.now();
+        paintDistrict();
+      });
+      const end = (e) => {
+        if (!pts.delete(e.pointerId)) return;
+        last = pts.size ? mid() : null;
+      };
+      dc.addEventListener("pointerup", end);
+      dc.addEventListener("pointercancel", end);
+    }
     $("district-yard").onclick = () => {
       const site = siteOf(district.city);
       if (site?.owner !== 1) return;
@@ -942,8 +1039,9 @@ function main(bundle) {
     $("district-canvas").addEventListener("click", (e) => {
       if (!district.plan) return;
       const rect = e.currentTarget.getBoundingClientRect();
-      const k = districtScale(rect.width, rect.height);
-      const hit = hitDistrict(district.plan, rect.width / k, rect.height / k, (e.clientX - rect.left) / k, (e.clientY - rect.top) / k, district.focus);
+      if (performance.now() - district.lastPan < 350) return;
+      const q = districtPoint(rect, e.clientX, e.clientY);
+      const hit = hitDistrict(district.plan, rect.width / q.k, rect.height / q.k, q.x, q.y, district.focus);
       if (!hit) return;
       if (hit.kind === "depot") {
         const city = district.city;
@@ -1127,6 +1225,7 @@ function main(bundle) {
     openCity: (id, focus) => { const city = cities.find((c) => c.id === id); if (city) openCityView(city, focus || ""); return !!city; },
     repaintDistrict: () => { if (district.city && district.plan && !$("district-view").hidden) paintDistrict(); },
     scale: () => cam.scale,
+    districtView: () => ({ ...district.view }),
   };
 }
 

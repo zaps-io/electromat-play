@@ -851,7 +851,7 @@ body.view-map #toast { z-index: 40; }
   #district-view { top: var(--topbar-h, 40px); }
   #district-fold { display: block; float: right; width: 44px; height: 44px; margin: 0 0 0 6px; background: #1e1e24; color: #00d4f5; border: 1px solid #00d4f5; border-radius: 4px; font-size: 18px; }
   #district-close, #district-yard, #cv-back { min-height: 44px; }
-  #district-lenses button { min-height: 40px; }
+  #district-lenses button { min-height: 44px; min-width: 44px; }
   #district-list button { min-height: 44px; font-size: 14px; }
   #district-card.folded > :not(#district-fold):not(#district-close):not(#district-name):not(#district-yard) { display: none; }
   #district-card.folded #district-name { display: inline-block; margin: 8px 0 0 10px; font-size: 18px; }
@@ -861,7 +861,7 @@ body.view-map #toast { z-index: 40; }
   .sheet-actions button { min-height: 44px; flex: 1 1 0; }
   #sheet-close, #adv-close, #help-close { min-width: 44px; min-height: 44px; top: 2px; right: 2px; }
   #advisors { left: 6px; right: 6px; width: auto; top: calc(var(--topbar-h, 40px) + 6px); bottom: 64px; }
-  .adv-tabs button { min-height: 40px; }
+  .adv-tabs button { min-height: 44px; }
   #help-card { left: 6px; right: 6px; width: auto; top: calc(var(--topbar-h, 40px) + 6px); max-height: 70vh; overflow: auto; }
 }
 
@@ -883,7 +883,7 @@ body.view-map #toast { z-index: 40; }
   body.view-yard .chips { right: auto; width: 52%; height: 44px; }
   body.view-yard .chip { height: 44px; }
   body.view-yard .clock-block { top: 0; height: 44px; }
-  .clock-block button { height: 40px; }
+  .clock-block button { height: 44px; }
   body.view-yard .wordmark { top: 12px; left: calc(52% + 10px); height: 20px; }
   .age-cluster { top: 48px; left: 6px; right: auto; height: 46px; }
   .emblem { width: 44px; height: 44px; }

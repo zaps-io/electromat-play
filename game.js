@@ -812,6 +812,7 @@
   }
 
   function notify(text, kind, col, row) {
+    text = touchWords(text);
     state.notes.unshift({ text, kind, col, row });
     if (state.notes.length > 5) state.notes.length = 5;
     if (kind === "attack") {
@@ -2525,7 +2526,9 @@
     ageBtn.disabled = !!gate;
     ageBtn.textContent = gate || (next ? `Research ${next.name.replace(" AGE", "")}` : "Final age");
     const hint = $("build-hint");
-    if (hint) hint.textContent = buildHint();
+    if (hint) hint.textContent = touchWords(buildHint());
+    const meta = $("select-meta");
+    if (meta) meta.textContent = touchWords(meta.textContent);
     const cancel = $("m-cancel");
     if (cancel) {
       cancel.hidden = !(state.build || selection.size);
@@ -2794,6 +2797,111 @@
     }
   }
 
+  // Touch: one finger pans, two fingers pinch-zoom, a tap selects or places,
+  // a long press stands in for right-click (move/work, or cancel a placement).
+  function tapAt(x, y) {
+    pointer.x = x;
+    pointer.y = y;
+    if (state.build) {
+      const w = screenToWorld(x, y);
+      placeBuilding(state.build, Math.floor(w.col), Math.floor(w.row));
+    } else {
+      const hit = pickAt(x, y);
+      selection.clear();
+      if (hit && hit.id) selection.add(hit.id);
+    }
+    syncHud();
+  }
+  function bindTouch() {
+    const pts = new Map();
+    let one = null;
+    let pinch = null;
+    let timer = 0;
+    const stopTimer = () => { if (timer) { clearTimeout(timer); timer = 0; } };
+    const startPinch = () => {
+      const [a, b] = [...pts.values()];
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      pinch = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), z: camera.zoom, w: screenToWorld(mx, my) };
+    };
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "touch") return;
+      e.preventDefault();
+      try { canvas.setPointerCapture(e.pointerId); } catch {}
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      pointer.inside = true;
+      if (pts.size === 1) {
+        one = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, long: false };
+        if (state.build) { pointer.x = e.clientX; pointer.y = e.clientY; }
+        stopTimer();
+        timer = setTimeout(() => {
+          timer = 0;
+          if (!one || one.moved || pts.size !== 1) return;
+          one.long = true;
+          if (state.build) state.build = null;
+          else commandAt(one.x, one.y);
+          if (navigator.vibrate) navigator.vibrate(15);
+          syncHud();
+        }, 520);
+      } else if (pts.size === 2) {
+        stopTimer();
+        if (one) one.moved = true;
+        startPinch();
+      }
+    }, { passive: false });
+    canvas.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "touch" || !pts.has(e.pointerId)) return;
+      e.preventDefault();
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size >= 2 && pinch) {
+        const [a, b] = [...pts.values()];
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        camera.zoom = clamp(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, 0.32, 3.2);
+        const p = iso(pinch.w.col, pinch.w.row);
+        camera.x = mx - p.x * camera.zoom;
+        camera.y = my - p.y * camera.zoom;
+        clampCamera();
+        return;
+      }
+      if (!one || one.id !== e.pointerId) return;
+      if (!one.moved && Math.hypot(e.clientX - one.sx, e.clientY - one.sy) > 9) { one.moved = true; stopTimer(); }
+      if (one.moved) {
+        camera.x += e.clientX - one.x;
+        camera.y += e.clientY - one.y;
+        clampCamera();
+      }
+      one.x = e.clientX;
+      one.y = e.clientY;
+    }, { passive: false });
+    const end = (e) => {
+      if (e.pointerType !== "touch" || !pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId);
+      if (e.type === "pointerup" && one && one.id === e.pointerId && !one.moved && !one.long && pts.size === 0) tapAt(e.clientX, e.clientY);
+      if (pts.size === 1) {
+        const [id, q] = [...pts.entries()][0];
+        one = { id, x: q.x, y: q.y, sx: q.x, sy: q.y, moved: true, long: false };
+        pinch = null;
+      }
+      if (pts.size === 0) { one = null; pinch = null; stopTimer(); }
+    };
+    canvas.addEventListener("pointerup", end);
+    canvas.addEventListener("pointercancel", end);
+  }
+
+  function touchWords(text) {
+    const touchy = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+    if (!touchy || !text) return text;
+    return String(text)
+      .replace(/Right-click or Esc cancels\.?/g, "Tap Cancel to stop.")
+      .replace(/Right-click cancels\.?/g, "Tap Cancel to stop.")
+      .replace(/Right-click to move or work\.?/g, "Long-press to move or work.")
+      .replace(/Box-select crews\.?/g, "Tap a crew.")
+      .replace(/\bClick\b/g, "Tap")
+      .replace(/\bclick\b/g, "tap")
+      .replace(/ follows the cursor\./g, " is armed.");
+  }
+
   function bind() {
     bindDock();
     window.addEventListener("resize", resize);
@@ -2834,7 +2942,9 @@
     });
     window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    bindTouch();
     canvas.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "touch") return;
       pointer.inside = true;
       pointer.x = e.clientX;
       pointer.y = e.clientY;
@@ -2849,6 +2959,7 @@
       drag = { x: e.clientX, y: e.clientY, moved: false };
     });
     canvas.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "touch") return;
       pointer.x = e.clientX;
       pointer.y = e.clientY;
       pointer.inside = true;
@@ -2867,6 +2978,7 @@
       }
     });
     window.addEventListener("pointerup", (e) => {
+      if (e.pointerType === "touch") return;
       if (pan && (e.button === 1 || e.button === 2)) { pan = null; return; }
       if (!drag || e.button !== 0) return;
       if (drag.moved) boxSelect(drag.x, drag.y, e.clientX, e.clientY);
@@ -3512,6 +3624,8 @@
         return worldToScreen(city.col + dc, city.row + dr);
       },
       fast: (s) => fast(s),
+      camera: () => ({ x: camera.x, y: camera.y, zoom: camera.zoom }),
+      buildMode: () => state.build,
       yardPos: () => { const c = state.yardCity || phx(); return { col: c.col, row: c.row }; },
       place: (kind, col, row) => placeBuilding(kind, col, row),
       train: (kind) => train(kind),
