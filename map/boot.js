@@ -15,8 +15,8 @@ import { tips } from "../vendor/usaciv/js/ext/layers/tips.js";
 import { createEmpireLayer, empireSites } from "./sites.js";
 import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js";
 import { buildNetworkLenses } from "./network-lenses.js";
-import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r3";
-import { artImage, setArtSlot } from "./art-slots.js?v=r3";
+import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r4";
+import { artImage, setArtSlot } from "./art-slots.js?v=r4";
 
 const TOP = 40;
 const $ = (id) => document.getElementById(id);

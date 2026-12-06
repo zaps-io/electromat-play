@@ -967,6 +967,10 @@
         b.done = true;
         b.traffic = 0.4;
         landDirty = true;
+        if (b.faction === FACTION.zaps && !state.shot) {
+          b.popAt = performance.now();
+          notify(`${BUILD[b.kind]?.name || "Kit"} online`, "info", b.col, b.row);
+        }
         for (const u of units) if (u.job?.id === b.id) u.job = null;
       }
     }
@@ -1845,6 +1849,38 @@
     else if (b.kind === "sales") drawSales(g, b);
     else drawBox(g, b.col, b.row, b.w, b.h, 18, "#C8B89A", CREAM);
   }
+  // Finished kit: a quick squash-and-stretch plus an amber ring and sparks.
+  function drawPop(g, b) {
+    const t = (performance.now() - b.popAt) / 1200;
+    const foot = iso(b.col + b.w / 2, b.row + b.h / 2);
+    const k = t < 0.45 ? Math.sin((t / 0.45) * Math.PI) : 0;
+    g.save();
+    g.translate(foot.x, foot.y);
+    g.scale(1 - 0.06 * k, 1 + 0.14 * k);
+    g.translate(-foot.x, -foot.y);
+    drawBuildingBody(g, b);
+    g.restore();
+    g.save();
+    const r = 12 + t * (30 + b.w * 12);
+    g.globalAlpha = Math.pow(Math.max(0, 1 - t), 0.6);
+    g.fillStyle = "rgba(255, 207, 90, 0.18)";
+    g.beginPath();
+    g.ellipse(foot.x, foot.y, r, r * 0.5, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = "#ffcf5a";
+    g.lineWidth = 4 * (1 - t) + 1;
+    g.beginPath();
+    g.ellipse(foot.x, foot.y, r, r * 0.5, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.fillStyle = "#fff2c4";
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + (parseInt(String(b.id).slice(1), 10) || 0) * 0.7;
+      const d = 8 + t * 34;
+      g.fillRect(foot.x + Math.cos(a) * d - 1.5, foot.y - 18 * t - 10 + Math.sin(a) * d * 0.5 - 1.5, 3, 3);
+    }
+    g.restore();
+  }
+
   function drawBuilding(g, b) {
     if (!b.done) {
       const scaffolded = drawSprite(g, spriteKey("scaffold"), b.col, b.row, { w: b.w, h: b.h });
@@ -1855,7 +1891,8 @@
         drawBuildingBody(g, b);
         g.restore();
       }
-    } else drawBuildingBody(g, b);
+    } else if (b.popAt && performance.now() - b.popAt < 1200) drawPop(g, b);
+    else drawBuildingBody(g, b);
     if (!b.done && !state.portrait) drawProgress(g, b);
     if (selection.has(b.id) && !state.portrait) {
       const p = iso(b.col + b.w / 2, b.row + b.h / 2);
