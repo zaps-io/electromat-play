@@ -91,6 +91,15 @@
       check: (st) => (res().paid || 0) > st.paid,
     },
     {
+      id: "profit", title: "Your first income",
+      text: () => {
+        const r = res();
+        const m = (v) => "$" + Math.round(v || 0).toLocaleString("en-US");
+        return `So far charging has paid you ${m(r.paid)} from ${r.served || 0} sessions. Cash is the $ at the top left. More chargers, power and lounges mean more sessions an hour, so next we grow.`;
+      },
+      target: () => document.querySelector(".chips .chip"), next: "Next",
+    },
+    {
       id: "fleet", title: "Grow to 4 chargers",
       text: "The next age needs 4 DC dispensers and a Warehouse. Place them where the ring points; crews finish them one by one. The age plate shows what's missing. (Tutorial budget added.)",
       enter: () => E().grant && E().grant({ capital: 80000, copper: 40 }),
@@ -186,7 +195,7 @@
     const s = STEPS[i];
     $("coach-step").textContent = `Step ${i + 1} of ${STEPS.length}`;
     $("coach-title").textContent = s.title;
-    $("coach-text").textContent = word(s.text);
+    $("coach-text").textContent = word(typeof s.text === "function" ? s.text() : s.text);
     const hint = $("coach-hint");
     hint.textContent = s.hint && !touch() ? s.hint : "";
     hint.hidden = !hint.textContent;
@@ -248,6 +257,7 @@
     ui.coach.hidden = false;
     ui.coach.classList.remove("flip");
     document.body.classList.add("tutorial-on");
+    if (E().setQuiet) E().setQuiet(true); // no rival/brownout alerts while learning
     clearInterval(timer);
     timer = setInterval(tick, 250);
     go(0);
@@ -260,6 +270,7 @@
     ui.coach.hidden = true;
     ui.ring.hidden = true;
     document.body.classList.remove("tutorial-on");
+    if (E().setQuiet) E().setQuiet(false);
     try { localStorage.setItem(KEY, how || "skipped"); } catch {}
   }
 

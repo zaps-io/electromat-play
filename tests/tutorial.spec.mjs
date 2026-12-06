@@ -29,7 +29,7 @@ async function playTutorial(page, touch) {
 
 // "age" can finish within one poll when the age plate is clicked on the previous step, so it may not be sampled.
 const covered = (seen) => STEPS.filter((s) => s !== "age").every((s) => seen.includes(s)) && seen[seen.length - 1] === "end";
-const STEPS = ["goal", "usmap", "district", "openyard", "hud", "dc", "crew", "earn", "fleet", "age", "aging", "cabinet", "battery", "advisor", "end"];
+const STEPS = ["goal", "usmap", "district", "openyard", "hud", "dc", "crew", "earn", "profit", "fleet", "age", "aging", "cabinet", "battery", "advisor", "end"];
 
 test("tutorial completes on desktop with clicks", async ({ page }) => {
   test.setTimeout(150000);

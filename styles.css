@@ -963,3 +963,8 @@ body.view-map .coach.flip { top: 56px; }
   .coach, body.view-yard .coach { right: calc(var(--mright, 0px) + 6px); left: 6px; max-height: 46vh; }
   .coach.flip, body.view-yard .coach.flip { top: 48px; }
 }
+
+/* Round 6: nothing peeks out from behind the coach card on phones */
+@media (max-width: 760px), (max-height: 520px) {
+  body.tutorial-on #site-sheet { display: none !important; }
+}

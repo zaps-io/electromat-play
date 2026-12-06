@@ -813,6 +813,8 @@
 
   function notify(text, kind, col, row) {
     text = touchWords(text);
+    // The tutorial mutes rival and brownout alerts (the events still happen, only the toast and horn are skipped).
+    if (state.quiet && (kind === "attack" || /^Month close|^Van stole/.test(text))) return;
     state.notes.unshift({ text, kind, col, row });
     if (state.notes.length > 5) state.notes.length = 5;
     if (kind === "attack") {
@@ -3616,6 +3618,7 @@
         time: state.time,
       }),
       factionName: FACTION_NAME,
+      setQuiet: (on) => { state.quiet = !!on; if (on) { state.notes.length = 0; renderNotes(); } },
       // Tutorial helpers: a free spot for a kit (screen centre of its footprint) and a small grant.
       suggestPad: (kind) => {
         const city = state.yardCity || phx();
