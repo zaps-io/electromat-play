@@ -55,15 +55,12 @@ export function stampCharge(cities, sites, bag) {
   for (const city of cities) {
     const site = byCity.get(city.id);
     let stats = demandOf(city);
-    // Zaps sites show their own served/day once charging starts; until then the metro's demand
-    // (a fresh Phoenix banner read "0/d" while the tutorial said the number is cars needing a charge).
-    if (site?.owner === 1 && (bag?.served || 0) > 0) {
+    // Zaps banners show the same thing as every other banner: the metro's cars a day needing a charge.
+    // (They used to show the yard's own sessions per game day, e.g. "4/d" next to "62K/d", which read as
+    // broken; and the network-wide count was stamped on every Zaps city.) Chargers and MW come from the yard.
+    if (site?.owner === 1) {
       const chargers = site.kits?.dc || 0;
-      const mw = Math.round(chargers * 0.15 * 10) / 10;
-      const cars = live ? Math.round((bag.served || 0) / day) : (bag.served || 0);
-      const av = 0;
-      const revenue = live ? Math.round((bag.paid || 0) / day) : Math.round(bag.paid || 0);
-      stats = { cars, av, chargers, mw, revenue };
+      stats = { ...stats, chargers, mw: Math.round(chargers * 0.3 * 10) / 10 };
     } else if (site?.owner > 1) {
       stats = {
         cars: Math.max(20, Math.round(stats.cars * 0.42)),
