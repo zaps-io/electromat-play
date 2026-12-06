@@ -319,16 +319,18 @@ function areaOverlap(a, b) {
 function placeName(ctx, name, stat, cx, cy, radius, w, h, placed) {
   const dirs = [[1, -1], [1, 0.2], [1, 1], [-1, -1], [-1, 0.2], [-1, 1], [0, -1], [0, 1.15]];
   const rings = [0, 26, 52];
-  const tries = [[14, true], [12, true], [11, true], [11, false]];
+  const tries = [[14, true], [12, true], [11, true], [11, false], [10, false]];
   let best = null;
-  for (const [size, withStat] of tries) {
+  // Near first: every size (and dropping the stat line) is tried at the circle's edge before a label
+  // moves out on a leader. Long leaders across a dense core read as the wrong district's name.
+  for (const ring of rings) for (const [size, withStat] of tries) {
     ctx.font = `600 ${size}px Palatino, Georgia, serif`;
     const nw = ctx.measureText(name).width;
     ctx.font = "12px \"Barlow Condensed\", sans-serif";
     const sw = withStat ? ctx.measureText(stat).width : 0;
     const bw = Math.max(nw, sw) + 4;
     const bh = withStat ? size + 16 : size + 4;
-    for (const ring of rings) {
+    {
       for (const [sx, sy] of dirs) {
         const rr = radius + ring;
         const x = sx === 0 ? cx - bw / 2 : sx > 0 ? cx + rr + 6 : cx - rr - 6 - bw;
@@ -659,7 +661,9 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
       if (i === j) return;
       gap = Math.min(gap, Math.hypot(centers[i][0] - c[0], centers[i][1] - c[1]));
     });
-    const radius = Math.max(26, Math.min(64, gap * 0.34));
+    // Dense cores: circles shrink with their nearest neighbour (down to 20 px on phones) instead of piling up,
+    // which left no room for names next to their own circle.
+    const radius = Math.max(w < 600 ? 20 : 26, Math.min(64, gap * 0.34));
     d._r = radius;
     d._p = centers[i];
     const t = hi === lo ? 0.55 : (valueOf(d, lens) - lo) / (hi - lo);
