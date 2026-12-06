@@ -4,6 +4,7 @@
 (function () {
   "use strict";
   const KEY = "zaps-tutorial-v1";
+  const AT = "zaps-tutorial-at"; // step in progress, so a reload resumes instead of starting over
   const $ = (id) => document.getElementById(id);
   const touch = () => window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
   const word = (t) => t.replace(/\{tap\}/g, touch() ? "Tap" : "Click").replace(/\{tapl\}/g, touch() ? "tap" : "click");
@@ -18,11 +19,40 @@
   const openBuildSheet = () => {
     if (document.body.classList.contains("view-yard") && !document.body.classList.contains("m-sheet-build") && getComputedStyle($("m-dock")).display !== "none") $("m-build").click();
   };
+  let lastFocus = 0;
+  // A glowing spot is lost if it is off screen or hidden under the coach card, the dock or the top bar.
+  const covers = () => [ui && ui.coach, $("m-dock"), $("cmd"), $("topbar"), $("age-plate"), $("build-hint"), ...($("notes") ? $("notes").children : [])]
+    .filter((el) => el && !el.hidden && el.getClientRects().length).map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height);
+  const offscreen = (p) => {
+    if (p.x < 24 || p.y < 24 || p.x > window.innerWidth - 24 || p.y > window.innerHeight - 24) return true;
+    return covers().some((r) => p.x > r.left - 10 && p.x < r.right + 10 && p.y > r.top - 10 && p.y < r.bottom + 10);
+  };
+  // Middle of the tallest clear band down the centre of the screen (between bars, notes and the coach).
+  const clearY = () => {
+    const cx = window.innerWidth / 2;
+    const spans = covers().filter((r) => r.right > cx - 80 && r.left < cx + 80).map((r) => [r.top, r.bottom]);
+    spans.push([-1e4, 0], [window.innerHeight, 1e4]);
+    spans.sort((a, b) => a[0] - b[0]);
+    let best = null;
+    let reach = 0;
+    for (const [t, b] of spans) {
+      if (t > reach && (!best || t - reach > best[1] - best[0])) best = [reach, t];
+      reach = Math.max(reach, b);
+    }
+    return best ? (best[0] + best[1]) / 2 : window.innerHeight / 2;
+  };
   // Point at the kit button until it is armed, then at a free pad for it.
   const kitTarget = (kind) => () => {
     openBuildSheet();
     if (S().buildMode && S().buildMode() === kind) {
-      const p = E().suggestPad && E().suggestPad(kind);
+      let p = E().suggestPad && E().suggestPad(kind);
+      if (p && offscreen(p) && S().focus && performance.now() - lastFocus > 900) {
+        // The player panned or zoomed the spot away (or it sits under the coach/dock): bring it back.
+        lastFocus = performance.now();
+        const cam = S().camera ? S().camera() : { zoom: 1 };
+        S().focus(p.col + 0.5, p.row + 0.5, Math.max(0.8, Math.min(1.4, cam.zoom || 1)), window.innerHeight / 2 - clearY());
+        p = E().suggestPad(kind);
+      }
       return p ? { x: p.x - 26, y: p.y - 18, w: 52, h: 36, pad: true } : null;
     }
     const btn = document.querySelector(`#cmd button[data-build=${kind}]`);
@@ -153,6 +183,27 @@
     },
   ];
 
+  const YARD = new Set(["hud", "dc", "crew", "earn", "profit", "fleet", "age", "aging", "cabinet", "battery"]);
+  const WAITS = new Set(["crew", "earn", "fleet", "aging"]);
+  const openPhoenix = () => { if (inYard() && E().leaveYard) E().leaveYard(); if (M().openCity) M().openCity("38060"); };
+  const backToYard = () => {
+    const dv = $("district-view");
+    if (dv && !dv.hidden) $("district-close").click();
+    if (M().closeAdvisor) M().closeAdvisor();
+    if (E().enterYard) E().enterYard("phoenix");
+  };
+  // Off the path? Returns { note, fix: [label, action] } or { note, target }.
+  function detour(s) {
+    const open = M().districtOpen ? M().districtOpen() : null;
+    if (s.id === "usmap" && open && open !== "38060") {
+      return { note: "That's another city. Phoenix is your home city.", fix: ["Show Phoenix", openPhoenix] };
+    }
+    if (s.id === "openyard" && !inYard() && open !== "38060") return { note: "The Phoenix map closed.", fix: ["Open Phoenix", openPhoenix] };
+    if (YARD.has(s.id) && !inYard()) return { note: "You left your yard. This step happens there.", fix: ["Back to my yard", backToYard] };
+    if (WAITS.has(s.id) && E().speed && E().speed() === 0) return { note: "Time is paused. {tap} 4 (top right) to run it.", target: $("spd-4") };
+    return null;
+  }
+
   let i = -1;
   let st = {};
   let timer = 0;
@@ -167,8 +218,8 @@
     coach.setAttribute("aria-label", "Tutorial");
     coach.hidden = true;
     coach.innerHTML = `<div class="coach-top"><span id="coach-step"></span><button type="button" id="coach-skip">Skip tutorial</button></div>
-      <h3 id="coach-title"></h3><p id="coach-text"></p><p id="coach-hint" class="coach-hint"></p>
-      <div class="coach-actions"><button type="button" id="coach-back">Back</button><button type="button" id="coach-next">Next</button></div>`;
+      <h3 id="coach-title"></h3><p id="coach-text"></p><p id="coach-hint" class="coach-hint"></p><p id="coach-note" class="coach-note" hidden></p>
+      <div class="coach-actions"><button type="button" id="coach-back">Back</button><button type="button" id="coach-fix" hidden></button><button type="button" id="coach-next">Next</button></div>`;
     const ring = document.createElement("div");
     ring.id = "coach-ring";
     ring.hidden = true;
@@ -179,10 +230,17 @@
     offer.innerHTML = `<h3>New to Zaps Empire?</h3><p>A 3-minute guided tour shows you how to play, one step at a time.</p>
       <div class="coach-actions"><button type="button" id="offer-no">Not now</button><button type="button" id="offer-start">Start tutorial</button></div>`;
     document.body.append(coach, ring, offer);
-    $("coach-skip").onclick = () => stop("skipped");
+    let armed = -1e9;
+    $("coach-skip").onclick = () => {
+      if (performance.now() - armed < 3000) { stop("skipped"); return; }
+      armed = performance.now();
+      $("coach-skip").textContent = word("{tap} again to skip");
+      setTimeout(() => { if ($("coach-skip")) $("coach-skip").textContent = "Skip tutorial"; }, 3000);
+    };
+    $("coach-fix").onclick = () => { const d = i >= 0 ? detour(STEPS[i]) : null; if (d && d.fix) d.fix[1](); setTimeout(tick, 60); };
     $("coach-next").onclick = () => go(i + 1);
     $("coach-back").onclick = () => go(Math.max(0, i - 1));
-    $("offer-start").onclick = () => start();
+    $("offer-start").onclick = () => start(0);
     $("offer-no").onclick = () => { offer.hidden = true; try { localStorage.setItem(KEY, "skipped"); } catch {} };
     ui = { coach, ring, offer };
     return ui;
@@ -204,6 +262,8 @@
     next.textContent = s.next || "Next";
     $("coach-back").hidden = i === 0;
     ui.coach.dataset.step = s.id;
+    ui.detour = "";
+    try { localStorage.setItem(AT, s.id); } catch {}
     try { if (s.enter) s.enter(st); } catch (e) { console.warn("tutorial step", s.id, e); }
     tick();
   }
@@ -232,6 +292,13 @@
     // Keep the coach card off the target: it sits at the bottom unless the target is low on screen.
     // Measure both card positions and take the one that covers less of the target.
     const over = (c) => Math.max(0, Math.min(c.right, x + w) - Math.max(c.left, x)) * Math.max(0, Math.min(c.bottom, y + h) - Math.max(c.top, y));
+    let topEdge = 0;
+    for (const el of [$("topbar"), document.querySelector(".chips"), $("age-plate")]) {
+      if (!el || !el.getClientRects().length) continue;
+      const b = el.getBoundingClientRect();
+      if (b.height && b.bottom < window.innerHeight * 0.3) topEdge = Math.max(topEdge, b.bottom);
+    }
+    ui.coach.style.setProperty("--coach-top", `${Math.round(topEdge + 6)}px`);
     ui.coach.classList.remove("flip");
     const low = over(ui.coach.getBoundingClientRect());
     ui.coach.classList.add("flip");
@@ -243,15 +310,31 @@
   function tick() {
     if (i < 0) return;
     const s = STEPS[i];
+    let d = null;
+    try { d = detour(s); } catch { d = null; }
+    const key = d ? d.note : "";
+    if (key !== ui.detour) {
+      ui.detour = key;
+      const note = $("coach-note");
+      note.textContent = d ? word(d.note) : "";
+      note.hidden = !d;
+      const fix = $("coach-fix");
+      fix.hidden = !(d && d.fix);
+      fix.textContent = d && d.fix ? d.fix[0] : "";
+      $("coach-next").hidden = !!(d && d.fix) || !s.next;
+      ui.coach.classList.toggle("detour", !!d);
+    }
     let target = null;
-    try { target = s.target ? s.target(st) : null; } catch { target = null; }
+    if (d) target = d.target || (d.fix ? $("coach-fix") : null);
+    else { try { target = s.target ? s.target(st) : null; } catch { target = null; } }
+    if (d && d.fix) { ui.ring.hidden = true; return; }
     place(target);
     let ok = false;
     try { ok = s.check ? !!s.check(st) : false; } catch { ok = false; }
     if (ok) go(i + 1);
   }
 
-  function start() {
+  function start(at = 0) {
     build();
     ui.offer.hidden = true;
     ui.coach.hidden = false;
@@ -260,7 +343,19 @@
     if (E().setQuiet) E().setQuiet(true); // no rival/brownout alerts while learning
     clearInterval(timer);
     timer = setInterval(tick, 250);
-    go(0);
+    go(typeof at === "number" ? at : 0);
+  }
+
+  // A reload keeps the tutorial place but not the game (money, kits and age start over), so
+  // fall back to the first step whose groundwork is still there.
+  function resumeIndex(id) {
+    const at = (k) => STEPS.findIndex((x) => x.id === k);
+    let n = at(id);
+    if (n < 0) return 0;
+    const age = res().ageIndex || 0;
+    if (n >= at("age") && n <= at("battery") && age < 1) n = at("fleet");
+    if (n >= at("crew") && n <= at("profit") && count("dc") === 0) n = at("dc");
+    return n;
   }
 
   function stop(how) {
@@ -271,11 +366,11 @@
     ui.ring.hidden = true;
     document.body.classList.remove("tutorial-on");
     if (E().setQuiet) E().setQuiet(false);
-    try { localStorage.setItem(KEY, how || "skipped"); } catch {}
+    try { localStorage.setItem(KEY, how || "skipped"); localStorage.removeItem(AT); } catch {}
   }
 
   window.__TUTORIAL__ = {
-    start, stop, step: () => (i >= 0 ? STEPS[i].id : null), steps: () => STEPS.map((s) => s.id),
+    start, stop, resumeIndex, goTo: (id) => { const n = STEPS.findIndex((x) => x.id === id); if (i >= 0 && n >= 0) go(n); return i >= 0 ? STEPS[i].id : null; }, detour: () => (i >= 0 ? detour(STEPS[i]) : null), step: () => (i >= 0 ? STEPS[i].id : null), steps: () => STEPS.map((s) => s.id),
     next: () => { if (i >= 0 && STEPS[i].next) go(i + 1); },
   };
 
@@ -283,13 +378,16 @@
     build();
     for (const id of ["btn-tutorial", "cv-tutorial"]) {
       const b = $(id);
-      if (b) b.addEventListener("click", (e) => { e.stopPropagation(); start(); });
+      if (b) b.addEventListener("click", (e) => { e.stopPropagation(); start(0); });
     }
     const q = new URLSearchParams(location.search);
-    if (q.get("tutorial") === "1") { start(); return; }
+    if (q.get("tutorial") === "1") { start(0); return; }
     let seen = null;
-    try { seen = localStorage.getItem(KEY); } catch {}
-    const quiet = q.has("shot") || q.get("tutorial") === "0" || q.get("yard") === "1" || navigator.webdriver;
+    let at = null;
+    try { seen = localStorage.getItem(KEY); at = localStorage.getItem(AT); } catch {}
+    if (at && !seen && q.get("tutorial") !== "0") { start(resumeIndex(at)); return; }
+    // Tests run as webdriver and never see the offer unless they ask for it with ?offer=1.
+    const quiet = q.has("shot") || q.get("tutorial") === "0" || q.get("yard") === "1" || (navigator.webdriver && q.get("offer") !== "1");
     if (!seen && !quiet) ui.offer.hidden = false;
   }
   const ready = () => (window.__MAP__?.ready && window.__EMPIRE__ ? boot() : setTimeout(ready, 200));

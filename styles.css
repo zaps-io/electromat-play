@@ -923,8 +923,12 @@ body.view-map #toast { z-index: 40; }
 }
 .coach[hidden] { display: none !important; }
 body.view-yard .coach { left: 50%; transform: translateX(-50%); bottom: calc(var(--dock, 200px) + 52px); }
-.coach.flip, body.view-yard .coach.flip { bottom: auto; top: 140px; }
-body.view-map .coach.flip { top: 56px; }
+.coach.flip, body.view-yard .coach.flip { bottom: auto; top: var(--coach-top, 140px); }
+body.view-map .coach.flip { top: var(--coach-top, 56px); }
+.coach .coach-note { color: #ffcf5a; font-weight: 600; }
+.coach .coach-note[hidden] { display: none; }
+.coach-actions button#coach-fix { background: #0f6f86; border-color: #8eeaff; }
+.coach-actions button#coach-fix[hidden] { display: none; }
 .coach h3 { margin: 4px 0 6px; font: 700 19px "Palatino Linotype", Palatino, Georgia, serif; color: #ecd08e; }
 .coach p { margin: 0 0 8px; font-size: 14px; line-height: 1.4; }
 .coach .coach-hint { font: 12px "Share Tech Mono", monospace; color: #b9ab88; }
@@ -940,10 +944,12 @@ body.view-map .coach.flip { top: 56px; }
 #coach-offer { left: 50%; transform: translateX(-50%); bottom: 84px; border-color: #c9a45c; }
 #coach-ring {
   position: fixed; z-index: 59; pointer-events: none; border: 3px solid #00d4f5; border-radius: 8px;
-  box-shadow: 0 0 0 9999px rgba(5, 10, 18, 0.28), 0 0 18px #00d4f5; animation: coach-pulse 1.1s ease-in-out infinite;
+  box-shadow: 0 0 0 9999px rgba(5, 10, 18, 0.16), 0 0 18px #00d4f5; animation: coach-pulse 1.1s ease-in-out infinite;
 }
 #coach-ring.wide { box-shadow: 0 0 18px #00d4f5; }
-#coach-ring.pad { border-radius: 50%; border-color: #ffcf5a; box-shadow: 0 0 0 9999px rgba(5, 10, 18, 0.18), 0 0 18px #ffcf5a; }
+#coach-ring.pad { border-radius: 50%; border-color: #ffcf5a; box-shadow: 0 0 18px #ffcf5a; }
+body.view-yard #coach-ring { box-shadow: 0 0 18px #00d4f5; }
+body.view-yard #coach-ring.pad { box-shadow: 0 0 18px #ffcf5a, inset 0 0 12px rgba(255, 207, 90, 0.5); }
 #coach-ring[hidden] { display: none; }
 @keyframes coach-pulse { 50% { transform: scale(1.06); opacity: 0.75; } }
 #cv-tutorial { margin-top: 6px; margin-left: 6px; background: #1e1e24; color: #00d4f5; border: 1px solid #00d4f5; border-radius: 4px; padding: 5px 12px; font: 700 13px "Barlow Condensed", sans-serif; cursor: pointer; }
@@ -951,7 +957,7 @@ body.view-map .coach.flip { top: 56px; }
 @media (max-width: 760px), (max-height: 520px) {
   .coach { left: 6px; right: 6px; width: auto; bottom: 64px; padding: 8px 10px; max-height: 42vh; max-height: 42dvh; overflow: auto; }
   body.view-yard .coach { left: 6px; right: 6px; transform: none; bottom: calc(var(--mdock, 52px) + var(--msheet, 0px) + 46px); }
-  .coach.flip, body.view-yard .coach.flip { top: 92px; bottom: auto; }
+  .coach.flip, body.view-yard .coach.flip { top: var(--coach-top, 92px); bottom: auto; }
   .coach h3 { font-size: 16px; margin: 2px 0 4px; }
   .coach p { font-size: 13px; margin-bottom: 6px; }
   .coach-top button { min-height: 44px; padding: 0 4px; }
@@ -961,7 +967,7 @@ body.view-map .coach.flip { top: 56px; }
 }
 @media (max-height: 520px) {
   .coach, body.view-yard .coach { right: calc(var(--mright, 0px) + 6px); left: 6px; max-height: 46vh; }
-  .coach.flip, body.view-yard .coach.flip { top: 48px; }
+  .coach.flip, body.view-yard .coach.flip { top: var(--coach-top, 48px); }
 }
 
 /* Round 6: nothing peeks out from behind the coach card on phones */

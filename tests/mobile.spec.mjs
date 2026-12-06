@@ -95,12 +95,15 @@ for (const [name, device] of phones) {
         window.__EMPIRE_SMOKE__.buildings().filter((b) => b.kind === "dc" && b.faction === 1 && !b.done).length);
       expect(raising).toBe(1);
 
-      // Cancel button disarms; long-press disarms too.
+      // Cancel button disarms. A long press no longer silently disarms the kit (r7: first-timers press and
+      // hold the glowing spot); it acts like a tap on release, so on a taken pad the kit stays armed.
       await page.locator("#cmd button[data-build=dc]").tap();
       await page.locator("#m-cancel").tap();
       expect(await page.evaluate(() => window.__EMPIRE_SMOKE__.buildMode())).toBeNull();
       await page.locator("#cmd button[data-build=dc]").tap();
       await longPress(page, pad.x, pad.y);
+      expect(await page.evaluate(() => window.__EMPIRE_SMOKE__.buildMode())).toBe("dc");
+      await page.locator("#m-cancel").tap();
       expect(await page.evaluate(() => window.__EMPIRE_SMOKE__.buildMode())).toBeNull();
 
       // One finger pans, two fingers zoom.

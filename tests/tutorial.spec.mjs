@@ -27,8 +27,9 @@ async function playTutorial(page, touch) {
   return seen;
 }
 
-// "age" can finish within one poll when the age plate is clicked on the previous step, so it may not be sampled.
-const covered = (seen) => STEPS.filter((s) => s !== "age").every((s) => seen.includes(s)) && seen[seen.length - 1] === "end";
+// "age" can finish within one poll when the age plate is clicked on the previous step, and "earn" when the
+// crew step's fast-forward already produced the first payment, so either may not be sampled.
+const covered = (seen) => STEPS.filter((s) => s !== "age" && s !== "earn").every((s) => seen.includes(s)) && seen[seen.length - 1] === "end";
 const STEPS = ["goal", "usmap", "district", "openyard", "hud", "dc", "crew", "earn", "profit", "fleet", "age", "aging", "cabinet", "battery", "advisor", "end"];
 
 test("tutorial completes on desktop with clicks", async ({ page }) => {
@@ -51,6 +52,10 @@ test("tutorial completes on desktop with clicks", async ({ page }) => {
 test("tutorial can be skipped and replayed", async ({ page }) => {
   await page.goto("/?tutorial=1");
   await page.waitForFunction(() => window.__TUTORIAL__?.step() === "goal");
+  // One stray tap only arms Skip; the second tap ends the tour.
+  await page.locator("#coach-skip").click();
+  await expect(page.locator("#coach")).toBeVisible();
+  await expect(page.locator("#coach-skip")).toHaveText(/again to skip/);
   await page.locator("#coach-skip").click();
   await expect(page.locator("#coach")).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem("zaps-tutorial-v1"))).toBe("skipped");

@@ -13,15 +13,15 @@ import { createModel } from "../vendor/usaciv/js/ext/layers/model.js";
 import { makeLayers } from "../vendor/usaciv/js/ext/layers/layers.js";
 import { tips } from "../vendor/usaciv/js/ext/layers/tips.js";
 import { createEmpireLayer, empireSites } from "./sites.js";
-import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js";
+import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js?v=r7";
 import { buildNetworkLenses } from "./network-lenses.js";
-import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r6";
-import { artImage, setArtSlot } from "./art-slots.js?v=r6";
+import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r7";
+import { artImage, setArtSlot } from "./art-slots.js?v=r7";
 
 const TOP = 40;
 const $ = (id) => document.getElementById(id);
 
-const DATA_V = "r6";
+const DATA_V = "r7";
 async function loadJSON(name) {
   const r = await fetch(`data/map/${name}.json?v=${DATA_V}`);
   if (!r.ok) throw new Error(`data/map/${name}.json HTTP ${r.status}`);
@@ -817,7 +817,10 @@ function main(bundle) {
     canvas.addEventListener("pointermove", (e) => {
       if (e.pointerType !== "touch" || !touchPts.has(e.pointerId)) return;
       touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (drag && drag.id === e.pointerId) { drag.x = e.clientX; drag.y = e.clientY; }
+      // Only while pinching: keep the one-finger drag anchor current so lifting a finger doesn't jump.
+      // (This used to run for every touch move, so one-finger drags never panned and a swipe ended
+      // as a tap that opened whatever city was under the finger.)
+      if (pinch && drag && drag.id === e.pointerId) { drag.x = e.clientX; drag.y = e.clientY; }
       if (touchPts.size < 2 || !pinch) return;
       const m = pinchMid();
       cam.panBy(m.x - pinch.x, m.y - pinch.y);
@@ -843,7 +846,7 @@ function main(bundle) {
       if (!document.body.classList.contains("view-map")) return;
       if (pinch) return;
       if (drag && e.pointerId !== drag.id) return;
-      if (drag && (drag.moved || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4)) {
+      if (drag && (drag.moved || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > (e.pointerType === "touch" ? 10 : 4))) {
         drag.moved = true;
         cam.panBy(e.clientX - drag.x, e.clientY - drag.y);
         drag.x = e.clientX;
