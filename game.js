@@ -595,7 +595,7 @@
     camera.zoom = clamp(Math.min(availW / 500, availH / 280), phone ? 0.5 : 0.85, 3.2);
     // Portrait phones: fit the 7-tile plot to the screen width (its empty side tips may crop a little),
     // so kits read at roughly desktop size instead of a small diorama in the middle.
-    if (phone && !land) camera.zoom = clamp(Math.min(availW / 400, availH / 230), 0.6, 1.4);
+    if (phone && !land) camera.zoom = clamp(Math.min(availW / 440, availH / 240), 0.6, 1.4);
     const p = iso(city.col, city.row + 0.2);
     camera.x = padL + availW / 2 - p.x * camera.zoom;
     camera.y = padT + availH / 2 - p.y * camera.zoom + (phone ? 36 * camera.zoom : 36);
@@ -1112,6 +1112,11 @@
     const brown = isBrownout();
     if (brown && !state.wasBrown) {
       notify(`Brownout${isPeak() ? " at evening peak" : ""}: ${gridUsed()}/${gridCap()} MW. Chargers run at half speed and half pay. Build a BESS or power cabinet.`, "attack", phx().col, phx().row, "brownout");
+    } else if (brown) {
+      // Keep the live brownout line current (quietly, no new horn) as load and capacity move.
+      const n = state.notes.find((x) => x.key === "brownout");
+      const txt = `Brownout${isPeak() ? " at evening peak" : ""}: ${gridUsed()}/${gridCap()} MW. Chargers run at half speed and half pay. Build a BESS or power cabinet.`;
+      if (n && n.text !== txt) { n.text = touchWords(txt); renderNotes(); }
     } else if (!brown && state.wasBrown) {
       notify("Power restored", "info", phx().col, phx().row, "brownout");
     }
@@ -2702,6 +2707,8 @@
       btn.classList.toggle("poor", poor || full);
       btn.setAttribute("aria-disabled", String(locked || poor || full));
       btn.classList.toggle("armed", state.build === btn.dataset.build);
+      // During a brownout the fixes glow in the build bar.
+      btn.classList.toggle("suggest", !locked && isBrownout() && (btn.dataset.build === "bess" || btn.dataset.build === "substation"));
     }
     const selected = [...selection].map((id) => units.find((u) => u.id === id) || buildings.find((b) => b.id === id)).filter(Boolean);
     const first = selected[0];
