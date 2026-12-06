@@ -148,7 +148,7 @@
     yardCity: null,
     notes: [],
     pings: [],
-    nextUndercut: 28,
+    nextUndercut: 300,
     nextMonth: 60,
     wasBrown: false,
     idleIx: -1,
@@ -204,6 +204,9 @@
     }
     return cap;
   }
+  // Evening peak (17:00-21:00): chargers draw 30% more. That is when a full grid browns out,
+  // and a BESS (or a power cabinet) is the fix.
+  function isPeak() { return state.hour >= 17 && state.hour < 21; }
   function gridUsed() {
     let used = 0;
     for (const b of buildings) {
@@ -212,6 +215,7 @@
       if (b.kind === "dc") used += 0.3;
       if (b.kind === "mcs") used += 1;
     }
+    if (isPeak()) used *= 1.3;
     return Math.round(used * 10) / 10;
   }
   function isBrownout() { return gridUsed() > gridCap() + 0.001; }
@@ -384,6 +388,32 @@
   }
 
   function phx() { return cities.find((c) => c.id === "phoenix"); }
+  // Each yard only sees so many drivers: past its slots, extra dispensers split the same traffic.
+  // That is what pushes growth out to new cities instead of one giant Phoenix lot.
+  function siteSlots(city) {
+    if (!city) return 6;
+    const lounge = buildings.some((b) => b.kind === "lounge" && b.done && b.faction === city.owner && cityOf(b) === city);
+    return clamp(Math.round((city.demand || 80) / 25), 3, 8) + (lounge ? 1 : 0);
+  }
+  function dcsIn(city, faction) {
+    return buildings.filter((b) => b.kind === "dc" && b.done && b.faction === (faction ?? city.owner) && cityOf(b) === city).length;
+  }
+  function zapsYards() { return cities.filter((c) => c.owner === FACTION.zaps).length; }
+  // Each new station costs more than the last (site work, permits, a bigger network to run).
+  function hqCost() {
+    const n = Math.max(0, zapsYards() - 1);
+    return { capital: 60000 + 45000 * n, permits: 25 + 10 * n };
+  }
+  // Monthly running costs: leases, maintenance, crews. Scales with the network, so cash has to keep working.
+  function upkeep() {
+    let u = 0;
+    for (const b of buildings) {
+      if (b.faction !== FACTION.zaps || !b.done) continue;
+      u += b.kind === "dc" ? 400 : b.kind === "mcs" ? 1600 : b.kind === "hq" ? 2000 : 700;
+    }
+    u += crewsOf(FACTION.zaps).length * 250;
+    return Math.round(u * (state.age === 0 ? 0.5 : 1));
+  }
   function cityOf(ent) {
     const c = ent.col | 0;
     const r = ent.row | 0;
@@ -811,12 +841,18 @@
     if (!state.shot) spawnFloat(v.col, v.row, `+$${n}`);
   }
 
-  function notify(text, kind, col, row) {
+  function notify(text, kind, col, row, key) {
     text = touchWords(text);
     // The tutorial mutes rival and brownout alerts (the events still happen, only the toast and horn are skipped).
-    if (state.quiet && (kind === "attack" || /^Month close|^Van stole/.test(text))) return;
-    state.notes.unshift({ text, kind, col, row });
-    if (state.notes.length > 5) state.notes.length = 5;
+    if (state.quiet && (kind === "attack" || kind === "ledger" || /^Month|^Van stole/.test(text))) return;
+    // Keyed notes (month ledger, brownout, undercut, a land claim) replace their last version instead of stacking.
+    if (key) state.notes = state.notes.filter((n) => n.key !== key);
+    state.notes.unshift({ text, kind, col, row, key, at: performance.now() });
+    // Important alerts outlive routine ones: drop the oldest routine note first.
+    while (state.notes.length > 5) {
+      const k = state.notes.map((n) => n.kind !== "attack").lastIndexOf(true);
+      state.notes.splice(k >= 0 ? k : state.notes.length - 1, 1);
+    }
     if (kind === "attack") {
       state.pings.push({ col: col ?? 0, row: row ?? 0, life: 1, hold: !!state.shot });
       if (!state.shot) horn();
@@ -867,7 +903,7 @@
     const owned = cities.filter((c) => c.owner === FACTION.zaps).length;
     if (!sub) return "Need a power cabinet";
     if (!lounge) return "Need Lounge";
-    if (owned < 2) return "Need 2 cities";
+    if (owned < 3) return `Need 3 cities (${owned}/3)`;
     if (!canAfford(next.cost)) return `Need ${shortfall(next.cost)[0] || "resources"}`;
     return "";
   }
@@ -888,6 +924,43 @@
     buildings.push(makeBuilding("hq", city.col - 3, city.row - 3, id, 1));
     units.push(makeUnit("crew", id, city.col + 0.4, city.row + 1.6));
     notify(`${FACTION_NAME[id]} claims ${city.name}`, "attack", city.col, city.row);
+  }
+
+  // Land rush: from the Fleet age a rival files permits on an open city every few minutes. Found it
+  // within 90 s or it becomes theirs for good (rival sites can never be taken over). At most five.
+  function landRush() {
+    if (state.age < 1 || state.shot) return;
+    if (!state.nextClaim) state.nextClaim = state.time + 150;
+    const c = state.claim;
+    if (c) {
+      const city = cities.find((x) => x.id === c.id);
+      if (!city || city.owner === FACTION.zaps) {
+        if (city) notify(`You beat ${FACTION_NAME[c.f]} to ${city.name}`, "info", city.col, city.row, "claim");
+        state.claim = null;
+        state.nextClaim = state.time + 200;
+      } else if (state.time >= c.at) {
+        state.claim = null;
+        state.claims = (state.claims || 0) + 1;
+        state.nextClaim = state.time + 220;
+        if (!city.owner) {
+          setPlotOwner(city, c.f);
+          buildings.push(makeBuilding("hq", city.col - 3, city.row - 3, c.f, 1));
+          notify(`${FACTION_NAME[c.f]} opened in ${city.name}. It's theirs for good.`, "attack", city.col, city.row, "claim");
+        }
+      }
+      return;
+    }
+    if ((state.claims || 0) >= 5 || state.time < state.nextClaim) return;
+    const rivals = [FACTION.voltspan, FACTION.gridhawk, FACTION.arcway].filter((f) => cities.some((x) => x.owner === f));
+    if (!rivals.length) return;
+    const f = rivals[(state.claims || 0) % rivals.length];
+    const home = cities.find((x) => x.owner === f);
+    const open = cities.filter((x) => !x.owner && !x.lockedRival && !x.metro);
+    if (open.length < 4) return; // always leave room to grow
+    open.sort((a, b) => Math.hypot(a.col - home.col, a.row - home.row) - Math.hypot(b.col - home.col, b.row - home.row));
+    const city = open[0];
+    state.claim = { id: city.id, f, at: state.time + 90 };
+    notify(`${FACTION_NAME[f]} filed permits in ${city.name}. Found it within 90 s to keep it open for Zaps.`, "attack", city.col, city.row, "claim");
   }
 
   function simulate(dt) {
@@ -952,7 +1025,8 @@
             const elastic = clamp(1.35 - state.tariff, 0.45, 1.5);
             const loyalty = city ? city.loyalty : 1;
             const demand = ((city && city.demand) || 80) / 100;
-            b.traffic = clamp(4 / (demand * elastic * loyalty), 2, 6);
+            const crowd = city ? Math.max(1, dcsIn(city, b.faction) / siteSlots(city)) : 1;
+            b.traffic = clamp(4 / (demand * elastic * loyalty), 2, 6) * (b.kind === "dc" ? crowd : 1);
           }
         }
         continue;
@@ -1006,20 +1080,40 @@
         }
       } else if (city.contest > 0) city.contest = Math.max(0, city.contest - dt / 9);
     }
-    if (state.time > state.nextUndercut) {
-      state.nextUndercut = state.time + 48;
-      state.rivalTariff = 0.9;
-      const city = cities.find((c) => c.owner === FACTION.zaps) || phx();
-      notify(`Undercut! VOLTSPAN undercut ${city.name}!`, "attack", city.col, city.row);
+    // Undercuts are occasional and do something: fewer drivers in one city for two minutes.
+    // A lounge there halves the hit. (Was a horn and a toast every 48 s with no effect.)
+    if (state.age >= 1 && state.time > state.nextUndercut) {
+      const mine = cities.filter((c) => c.owner === FACTION.zaps);
+      const city = mine[Math.floor(hash(state.time | 0, 7) * mine.length)] || phx();
+      const rival = [FACTION.voltspan, FACTION.gridhawk, FACTION.arcway][Math.floor(hash(state.time | 0, 3) * 3)];
+      const lounge = buildings.some((b) => b.kind === "lounge" && b.done && b.faction === FACTION.zaps && cityOf(b) === city);
+      state.nextUndercut = state.time + 240 + hash(state.time | 0, 11) * 120;
+      city.loyalty = lounge ? 0.92 : 0.85;
+      city.undercutUntil = state.time + 120;
+      notify(`${FACTION_NAME[rival]} undercut ${city.name}: ${lounge ? "8" : "15"}% fewer drivers for 2 min.${lounge ? "" : " A lounge there halves it."}`, "attack", city.col, city.row, "undercut");
     }
+    for (const c of cities) if (c.undercutUntil && state.time > c.undercutUntil) { c.undercutUntil = 0; c.loyalty = 1; }
     if (state.time > state.nextMonth) {
       state.nextMonth = state.time + 60;
-      notify(`Month close ${money(state.monthPaid)}`, "info", phx().col, phx().row);
+      // Upkeep never pushes cash below zero; an unpaid bill is called out instead.
+      const bill = upkeep();
+      const cost = Math.min(bill, Math.max(0, state.res.capital));
+      state.res.capital -= cost;
+      if (cost < bill) notify(`Short ${money(bill - cost)} on upkeep. Slow down building until fares catch up.`, "attack", phx().col, phx().row, "short");
+      const net = state.monthPaid - cost;
+      state.lastMonth = { paid: state.monthPaid, cost, net };
+      // One ledger line that updates in place, not a new toast every month.
+      notify(`Month: ${money(state.monthPaid)} fares − ${money(cost)} upkeep = ${net < 0 ? "−" : "+"}${money(Math.abs(net))}`, net < 0 ? "attack" : "ledger", phx().col, phx().row, "month");
       state.monthPaid = 0;
     }
     const brown = isBrownout();
-    if (brown && !state.wasBrown) notify("Brownout — stalls dark, income halved", "attack", phx().col, phx().row);
+    if (brown && !state.wasBrown) {
+      notify(`Brownout${isPeak() ? " at evening peak" : ""}: ${gridUsed()}/${gridCap()} MW. Chargers run at half speed and half pay. Build a BESS or power cabinet.`, "attack", phx().col, phx().row, "brownout");
+    } else if (!brown && state.wasBrown) {
+      notify("Power restored", "info", phx().col, phx().row, "brownout");
+    }
     state.wasBrown = brown;
+    landRush();
 
     aiAcc += dt;
     if (aiAcc > 4) { aiAcc = 0; thinkAI(); }
@@ -2525,6 +2619,17 @@
     }
   }
 
+  // Routine notes fade after 12 s and alerts after 40 s; a live brownout or land claim stays up.
+  function pruneNotes() {
+    const now = performance.now();
+    const keep = state.notes.filter((n) => {
+      if (n.key === "brownout" && isBrownout()) return true;
+      if (n.key === "claim" && state.claim) return true;
+      if (state.shot) return true;
+      return now - (n.at || now) < (n.kind === "attack" ? 40000 : 12000);
+    });
+    if (keep.length !== state.notes.length) { state.notes = keep; renderNotes(); }
+  }
   function renderNotes() {
     const root = $("notes");
     if (!root) return;
@@ -2532,7 +2637,7 @@
     for (const n of state.notes.slice(0, 5)) {
       const el = document.createElement("button");
       el.type = "button";
-      el.className = "note" + (n.kind === "attack" ? " attack" : "");
+      el.className = "note" + (n.kind === "attack" ? " attack" : n.kind === "ledger" ? " ledger" : "");
       el.textContent = n.text;
       el.addEventListener("click", () => { if (n.col != null) focus(n.col, n.row, Math.max(camera.zoom, 0.8)); });
       root.appendChild(el);
@@ -3318,10 +3423,10 @@
     if (!city || city.lockedRival || (city.owner && city.owner !== FACTION.zaps)) return { ok: false, reason: "Rival stations stay theirs." };
     if (city.owner === FACTION.zaps) return { ok: false, reason: "This station is already yours." };
     if (state.age < 1) return { ok: false, reason: "Research Fleet first: 4 DC dispensers and a warehouse." };
-    const cost = BUILD.hq.cost;
+    const cost = hqCost();
     if ((state.res.capital || 0) < (cost.capital || 0)) return { ok: false, reason: `Need ${money(cost.capital)} to found a station.` };
     if ((state.res.permits || 0) < (cost.permits || 0)) return { ok: false, reason: `Need ${cost.permits} permits (you have ${Math.floor(state.res.permits)}).` };
-    return { ok: true, reason: "Fleet age is open. Founding costs $80K and 30 permits." };
+    return { ok: true, reason: `Founding costs ${money(cost.capital)} and ${cost.permits} permits.` };
   }
 
   function buildHint() {
@@ -3344,16 +3449,43 @@
       return "Click Research Fleet. That unlocks the battery, lounge, power cabinet, and new stations.";
     }
     if (state.aging) return `Researching ${AGES[state.aging.to].name.toLowerCase()}: ${Math.ceil(state.aging.left)}s left. Keep building.`;
-    if (state.age === 1) {
-      const has = (k) => buildings.some((b) => b.kind === k && b.faction === FACTION.zaps);
-      if (!has("substation")) return "Next: click Power cabinet, then a pad. It feeds the row and is needed for Megawatt.";
-      if (!has("lounge")) return "Next: click Lounge, then a pad. Drivers pay 1.5x while they wait.";
-      if (cities.filter((c) => c.owner === FACTION.zaps).length < 2) return "Next: open the map and found a second station on an open lot.";
-      const miss = shortfall(AGES[2].cost);
-      if (miss.length) return `Saving for Megawatt: ${miss.join(", ")} to go.`;
-      return "Click Research Megawatt to unlock MCS bays.";
+    return goal().text;
+  }
+
+  // The one thing that matters most right now, for the build hint and the advisors.
+  function nearestOpen() {
+    const home = state.yardCity || phx();
+    return cities.filter((c) => !c.owner && !c.lockedRival && !c.metro)
+      .sort((a, b) => Math.hypot(a.col - home.col, a.row - home.row) - Math.hypot(b.col - home.col, b.row - home.row))[0] || null;
+  }
+  function goal() {
+    const yards = zapsYards();
+    const cost = hqCost();
+    const price = `${money(cost.capital)} + ${cost.permits} permits`;
+    if (state.claim) {
+      const c = cities.find((x) => x.id === state.claim.id);
+      const left = Math.max(0, Math.ceil(state.claim.at - state.time));
+      if (c) return { text: `${FACTION_NAME[state.claim.f]} filed permits in ${c.name}: found it in ${left}s (${price}) or it's theirs for good. Map → ${c.name}.`, city: c.id, urgent: true };
     }
-    return "Click a kit in the build bar, then click a pad. Right-click cancels.";
+    if (isBrownout()) return { text: `Brownout ${gridUsed()}/${gridCap()} MW: chargers at half pay. Build a BESS (+2 MW) or a power cabinet (+5 MW).`, urgent: true };
+    if (state.age < 1) return { text: "Click a kit in the build bar, then click a pad. Right-click cancels." };
+    const has = (k) => buildings.some((b) => b.kind === k && b.faction === FACTION.zaps);
+    const here = state.yardCity || phx();
+    const full = here.owner === FACTION.zaps && dcsIn(here, FACTION.zaps) >= siteSlots(here);
+    const open = nearestOpen();
+    const grow = open ? ` Found a station in ${open.name} (${price}) from the map.` : "";
+    if (state.age === 1) {
+      if (!has("substation")) return { text: "Next: click Power cabinet, then a pad. It feeds the row and is needed for Megawatt." };
+      if (full) return { text: `${here.name} is full: ${dcsIn(here, FACTION.zaps)}/${siteSlots(here)} chargers share its drivers, so more add nothing.${grow}`, city: open?.id };
+      if (!has("lounge")) return { text: "Next: click Lounge, then a pad. Drivers pay 1.5x while they wait, and it adds a charger slot." };
+      if (yards < 3) return { text: `Megawatt needs 3 cities (${yards}/3).${grow}`, city: open?.id };
+      const miss = shortfall(AGES[2].cost);
+      if (miss.length) return { text: `Saving for Megawatt: ${miss.join(", ")} to go.` };
+      return { text: "Click Research Megawatt to unlock MCS bays for trucks." };
+    }
+    if (full) return { text: `${here.name} is full (${dcsIn(here, FACTION.zaps)}/${siteSlots(here)} chargers).${grow || " Add MCS bays for trucks or a lounge."}`, city: open?.id };
+    if (!has("mcs")) return { text: "Megawatt: MCS bays serve trucks (1 MW each). Passenger and robotaxi charging still pays the most." };
+    return { text: `Grow the network: ${yards} cities.${grow}`, city: open?.id };
   }
 
   function metroKey(city) { return city.metro || city.id; }
@@ -3476,7 +3608,7 @@
     const id = `${parentId}--${slug}`;
     const existing = cities.find((c) => c.id === id);
     if (existing && existing.owner === FACTION.zaps) return { ok: true, id, reason: "That lot already has a depot." };
-    const cost = BUILD.hq.cost;
+    const cost = hqCost();
     if ((state.res.capital || 0) < (cost.capital || 0)) return { ok: false, reason: `Need ${money(cost.capital)} to found a station.` };
     if ((state.res.permits || 0) < (cost.permits || 0)) return { ok: false, reason: `Need ${cost.permits} permits (you have ${Math.floor(state.res.permits)}).` };
     const spot = findPad();
@@ -3504,7 +3636,7 @@
     const gate = canFound(id);
     if (!gate.ok) return gate;
     const city = cities.find((c) => c.id === id);
-    payCost(BUILD.hq.cost);
+    payCost(hqCost());
     if (!setPlotOwner(city, FACTION.zaps)) return { ok: false, reason: "Rival sites never become Zaps." };
     if (!buildings.some((b) => b.kind === "hq" && cityOf(b) && cityOf(b).id === city.id)) {
       buildings.push(makeBuilding("hq", city.col - 3, city.row - 3, FACTION.zaps, 1));
@@ -3596,6 +3728,7 @@
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
+    setInterval(pruneNotes, 1000);
     window.__EMPIRE__ = {
       view: () => state.view,
       yardId: () => state.yardCity && state.yardCity.id,
@@ -3658,6 +3791,10 @@
       },
       kitsBuilt: (kind) => buildings.filter((b) => b.kind === kind && b.faction === FACTION.zaps).map((b) => !!b.done),
       speed: () => state.speed,
+      goal: () => goal(),
+      pacing: () => ({ claim: state.claim, claims: state.claims || 0, lastMonth: state.lastMonth || null, upkeep: upkeep(), hqCost: hqCost(), peak: isPeak(), hour: state.hour }),
+      slots: (id) => { const c = cities.find((x) => x.id === id); return c ? { dcs: dcsIn(c, FACTION.zaps), slots: siteSlots(c) } : null; },
+      setHour: (h) => { state.hour = h; },
       aging: () => (state.aging ? Math.ceil(state.aging.left) : 0),
       ageGate: () => ageGate(),
       canFound: (id) => canFound(id),

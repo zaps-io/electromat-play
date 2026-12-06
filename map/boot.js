@@ -575,7 +575,8 @@ function main(bundle) {
         ${rec("district", "31080", "Show Mid-Wilshire in Los Angeles — a rival depot", "mid-wilshire")}`;
     }
     if (advisor.tab === "finance") {
-      return `<p>Capital ${esc("$" + compact(bag.capital || 0))}. Passenger sessions are the fare. AV sessions pay more per visit.</p>
+      const lm = e?.pacing?.().lastMonth;
+      return `${lm ? `<p>Last month: ${esc("$" + compact(lm.paid))} fares − ${esc("$" + compact(lm.cost))} upkeep = <b>${esc((lm.net < 0 ? "−$" : "+$") + compact(Math.abs(lm.net)))}</b>. Next station: ${esc("$" + compact(e.pacing().hqCost.capital))} + ${e.pacing().hqCost.permits} permits.</p>` : ""}<p>Capital ${esc("$" + compact(bag.capital || 0))}. Passenger sessions are the fare. AV sessions pay more per visit.</p>
         <p>${esc(bag.age || "Pilot age")}${e?.ageGate?.() ? ` · ${esc(e.ageGate())}` : ""}</p>
         ${rec("lens", "demand", "Show charging demand")}
         ${rec("yard", "phoenix", "Open Phoenix and use the build bar")}`;
@@ -593,7 +594,9 @@ function main(bundle) {
     const owned = sites.filter((s) => s.owner === 1);
     const rows = owned.map((s) => `<li><i style="background:${esc(s.color)}"></i><b>${esc(s.name)}</b><span>DC fast ${s.kits.dc}</span></li>`).join("");
     const gate = e?.ageGate?.() || "";
-    return `<p>${esc(bag.age || "Pilot age")}${gate ? ` · ${esc(gate)}` : " · age gate open"}</p>
+    const g = e?.goal?.();
+    return `${g ? `<p class="adv-goal${g.urgent ? " urgent" : ""}"><b>Goal:</b> ${esc(g.text)}</p>` : ""}
+      <p>${esc(bag.age || "Pilot age")}${gate ? ` · ${esc(gate)}` : " · age gate open"}</p>
       <p>Grid ${esc(String(bag.grid ?? 0))}/${esc(String(bag.gridCap ?? 0))} MW · Permits ${Math.floor(bag.permits || 0)} · Crews ${bag.crewsIdle ?? 0}/${bag.crewsAll ?? 0}</p>
       <ul class="adv-list">${rows || "<li>No depot yet.</li>"}</ul>`;
   }
