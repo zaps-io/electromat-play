@@ -593,6 +593,9 @@
     const availW = Math.max(phone ? 120 : 240, viewW() - padL - padR);
     const availH = Math.max(phone ? 100 : 180, viewH() - padT - padB);
     camera.zoom = clamp(Math.min(availW / 500, availH / 280), phone ? 0.5 : 0.85, 3.2);
+    // Portrait phones: fit the 7-tile plot to the screen width (its empty side tips may crop a little),
+    // so kits read at roughly desktop size instead of a small diorama in the middle.
+    if (phone && !land) camera.zoom = clamp(Math.min(availW / 400, availH / 230), 0.6, 1.4);
     const p = iso(city.col, city.row + 0.2);
     camera.x = padL + availW / 2 - p.x * camera.zoom;
     camera.y = padT + availH / 2 - p.y * camera.zoom + (phone ? 36 * camera.zoom : 36);
