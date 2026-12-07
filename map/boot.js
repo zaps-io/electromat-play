@@ -13,15 +13,15 @@ import { createModel } from "../vendor/usaciv/js/ext/layers/model.js";
 import { makeLayers } from "../vendor/usaciv/js/ext/layers/layers.js";
 import { tips } from "../vendor/usaciv/js/ext/layers/tips.js";
 import { createEmpireLayer, empireSites } from "./sites.js";
-import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js?v=r9";
+import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js?v=r10";
 import { buildNetworkLenses } from "./network-lenses.js";
-import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r9";
-import { artImage, setArtSlot } from "./art-slots.js?v=r9";
+import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r10";
+import { artImage, setArtSlot } from "./art-slots.js?v=r10";
 
 const TOP = 40;
 const $ = (id) => document.getElementById(id);
 
-const DATA_V = "r9";
+const DATA_V = "r10";
 async function loadJSON(name) {
   const r = await fetch(`data/map/${name}.json?v=${DATA_V}`);
   if (!r.ok) throw new Error(`data/map/${name}.json HTTP ${r.status}`);
@@ -172,6 +172,14 @@ function main(bundle) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const [dx, dy] = cam.toScreen(vp.x0, vp.y0);
     ctx.drawImage(cache.cv, dx, dy, vp.cssW * k, vp.cssH * k);
+    // Soft cream wash so the US hex map sits closer to the SimCity district tiles.
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = "multiply";
+    ctx.globalAlpha = 0.10;
+    ctx.fillStyle = "#F5F0E8";
+    ctx.fillRect(0, 0, cam.w, cam.h);
+    ctx.restore();
     const s = cam.scale;
     ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (cam.w / 2 - cam.x * s), dpr * (cam.h / 2 - cam.y * s));
     drawOverlay(ctx, cam, w, state);
