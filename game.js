@@ -3590,7 +3590,7 @@
     const here = state.yardCity || phx();
     const full = here.owner === FACTION.zaps && dcsIn(here, FACTION.zaps) >= siteSlots(here);
     const open = nearestOpen();
-    const grow = open ? ` Found a station in ${open.name} (${price}) from the map.` : "";
+    const grow = open ? ` Found a station in ${open.name} (${price}).` : "";
     const taxLeft = (state.fleetAt != null && yards < 2) ? Math.ceil(state.fleetAt + 600 - state.time) : null;
     if (state.age === 1) {
       if (!has("substation") && !yardHasPad("substation")) return { text: "This yard has no pad for a power cabinet. Click BESS ($40K, +2 MW) for the evening peak; a cabinet can go in at the next station." };
@@ -3853,7 +3853,7 @@
       view: () => state.view,
       yardId: () => state.yardCity && state.yardCity.id,
       cities: () => cities.map((c) => ({
-        id: c.id, name: c.name, owner: c.owner || 0, lockedRival: !!c.lockedRival,
+        id: c.id, name: c.name, col: c.col, row: c.row, owner: c.owner || 0, lockedRival: !!c.lockedRival,
         metro: c.metro || "", district: c.district || "",
       })),
       depots: (parentId) => depotsOf(parentId).map((c) => ({
