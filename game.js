@@ -24,8 +24,8 @@
 
   const AGES = [
     { name: "PILOT AGE", numeral: "I" },
-    { name: "FLEET AGE", numeral: "II", time: 60, cost: { capital: 80000, steel: 40, permits: 20 } },
-    { name: "MEGAWATT AGE", numeral: "III", time: 90, cost: { capital: 300000, steel: 100, permits: 60 } },
+    { name: "FLEET AGE", numeral: "II", time: 60, cost: { capital: 58000, steel: 32, permits: 16 } },
+    { name: "MEGAWATT AGE", numeral: "III", time: 90, cost: { capital: 190000, steel: 80, permits: 44 } },
   ];
 
   const BUILD = {
@@ -355,6 +355,7 @@
         }
       }
     }
+    for (const city of cities) claimPlot(city);
     paintRiver();
     const byId = Object.fromEntries(cities.map((c) => [c.id, c]));
     links = [
@@ -387,8 +388,8 @@
     city.owner = factionId;
     if (factionId !== FACTION.zaps) city.lockedRival = true;
     const ci = cities.indexOf(city);
-    for (let r = city.row - 3; r <= city.row + 3; r++) {
-      for (let c = city.col - 3; c <= city.col + 3; c++) {
+    for (let r = city.row - 4; r <= city.row + 4; r++) {
+      for (let c = city.col - 4; c <= city.col + 4; c++) {
         if (inside(c, r) && plotOf[idx(c, r)] === ci) owner[idx(c, r)] = factionId;
       }
     }
@@ -412,23 +413,24 @@
   // Each new station costs more than the last (site work, permits, a bigger network to run).
   function hqCost() {
     const n = Math.max(0, zapsYards() - 1);
-    const cap = 60000 + 45000 * Math.min(n, 3) + 35000 * Math.max(0, n - 3);
-    return { capital: cap, permits: 25 + 10 * n };
+    // r12: the first few stations are cheaper so a second city lands around 8–12 game minutes.
+    const cap = 42000 + 34000 * Math.min(n, 3) + 28000 * Math.max(0, n - 3);
+    return { capital: cap, permits: 20 + 8 * n };
   }
   // Monthly running costs: leases, maintenance, crews. Scales with the network, so cash has to keep working.
   function upkeep() {
     let u = 0;
     for (const b of buildings) {
       if (b.faction !== FACTION.zaps || !b.done) continue;
-      u += b.kind === "dc" ? 400 : b.kind === "mcs" ? 1600 : b.kind === "hq" ? 2000 : 700;
+      u += b.kind === "dc" ? 240 : b.kind === "mcs" ? 1000 : b.kind === "hq" ? 1100 : 420;
     }
-    u += crewsOf(FACTION.zaps).length * 250;
+    u += crewsOf(FACTION.zaps).length * 140;
     let mul = state.age === 0 ? 0.5 : 1;
     // After a fair window to found a second station, a single yard costs more to run.
     // The tax ramps over 3 minutes (visible in the goal) instead of jumping.
     if (state.age >= 1 && zapsYards() < 2 && state.fleetAt != null) {
-      const late = (state.time - state.fleetAt - 600) / 180;
-      if (late > 0) mul *= 1 + 0.6 * Math.min(1, late);
+      const late = (state.time - state.fleetAt - 900) / 240;
+      if (late > 0) mul *= 1 + 0.3 * Math.min(1, late);
     }
     return Math.round(u * mul);
   }
@@ -510,8 +512,8 @@
 
   function findSlot(city, kind) {
     const spec = BUILD[kind];
-    for (let r = city.row - 3; r <= city.row + 3 - spec.h + 1; r++) {
-      for (let c = city.col - 3; c <= city.col + 3 - spec.w + 1; c++) {
+    for (let r = city.row - PLOT_RING; r <= city.row + PLOT_RING - spec.h + 1; r++) {
+      for (let c = city.col - PLOT_RING; c <= city.col + PLOT_RING - spec.w + 1; c++) {
         if (fits(kind, c, r, city.owner)) return { c, r };
       }
     }
@@ -862,7 +864,7 @@
     const spec = VEHICLES[v.kind];
     if (!spec) return 0;
     const lounge = buildings.some((b) => b.kind === "lounge" && b.done && b.faction === building.faction && sameCity(b, building));
-    let n = spec.kWh * 8 * state.tariff;
+    let n = spec.kWh * 11 * state.tariff;
     if (lounge) n *= 1.5;
     if (isBrownout()) n *= 0.5;
     return Math.max(1, Math.round(n));
@@ -954,8 +956,8 @@
     showBanner(AGES[state.age].name);
     if (state.age === 1) {
       state.fleetAt = state.time;
-      state.res.capital += 20000;
-      notify("Fleet commissioning: $20,000 toward a BESS or power cabinet.", "info", phx().col, phx().row, "fleet");
+      state.res.capital += 28000;
+      notify("Fleet commissioning: $28,000 toward a BESS or power cabinet.", "info", phx().col, phx().row, "fleet");
       spawnLate("rednode", "reno");
     }
     if (state.age === 2) spawnLate("ampfield", "albuquerque");
@@ -1071,7 +1073,7 @@
             const loyalty = city ? city.loyalty : 1;
             const demand = ((city && city.demand) || 80) / 100;
             const crowd = city ? Math.max(1, dcsIn(city, b.faction) / siteSlots(city)) : 1;
-            b.traffic = clamp(4 / (demand * elastic * loyalty), 2, 6) * (b.kind === "dc" ? crowd : 1);
+            b.traffic = clamp(3.6 / (demand * elastic * loyalty), 1.7, 5.5) * (b.kind === "dc" ? crowd : 1);
           }
         }
         continue;
@@ -1093,8 +1095,8 @@
           notify(`${BUILD[b.kind]?.name || "Kit"} online`, "info", b.col, b.row);
           if (!state.fleetBonus && (b.kind === "bess" || b.kind === "lounge")) {
             state.fleetBonus = true;
-            state.res.capital += 15000;
-            notify("First Fleet kit: $15,000 toward your next station.", "info", b.col, b.row, "fleetbonus");
+            state.res.capital += 20000;
+            notify("First Fleet kit: $20,000 toward your next station.", "info", b.col, b.row, "fleetbonus");
           }
         }
         for (const u of units) if (u.job?.id === b.id) u.job = null;
@@ -1996,7 +1998,7 @@
     // cabinet sit beside it. The larger DC coupler sits against the BESS.
     if (b.kind === "substation") {
       drawSprite(g, "buildings/rectifier_combiner", b.col + b.w * 0.72, b.row - 0.28, { w: 0.8, h: 0.5 });
-      drawSprite(g, "buildings/controls_cabinet", b.col - 0.15, b.row - 0.45, { w: 0.28, h: 0.28 });
+      drawSprite(g, "buildings/controls_cabinet", b.col - 0.35, b.row + 0.55, { w: 0.42, h: 0.42, scale: 1.35 });
     } else if (b.kind === "bess") {
       drawSprite(g, "buildings/dc_coupler", b.col + b.w * 0.7, b.row + 0.08, { w: 0.72, h: 0.55, scale: 1.08 });
     }
@@ -2505,10 +2507,10 @@
       for (const city of cities) {
         if (city.owner !== FACTION.zaps || !tileSeen(city.col, city.row)) continue;
         poly(ctx, [
-          iso(city.col - 3, city.row - 3),
-          iso(city.col + 4, city.row - 3),
-          iso(city.col + 4, city.row + 4),
-          iso(city.col - 3, city.row + 4),
+          iso(city.col - 4, city.row - 4),
+          iso(city.col + 5, city.row - 4),
+          iso(city.col + 5, city.row + 5),
+          iso(city.col - 4, city.row + 5),
         ]);
         ctx.fill();
       }
@@ -3315,6 +3317,7 @@
     $("spd-1").addEventListener("click", () => setSpeed(1));
     $("spd-2").addEventListener("click", () => setSpeed(2));
     $("spd-4").addEventListener("click", () => setSpeed(4));
+    $("spd-8")?.addEventListener("click", () => setSpeed(8));
     $("price-slider").addEventListener("input", (e) => { state.tariff = Number(e.target.value) / 100; });
     $("btn-garrison").addEventListener("click", () => {
       const hq = [...selection].map((id) => buildings.find((b) => b.id === id)).find((b) => b && b.kind === "hq");
@@ -3630,7 +3633,7 @@
     const full = here.owner === FACTION.zaps && dcsIn(here, FACTION.zaps) >= siteSlots(here);
     const open = nearestOpen();
     const grow = open ? ` Found a station in ${open.name} (${price}).` : "";
-    const taxLeft = (state.fleetAt != null && yards < 2) ? Math.ceil(state.fleetAt + 600 - state.time) : null;
+    const taxLeft = (state.fleetAt != null && yards < 2) ? Math.ceil(state.fleetAt + 900 - state.time) : null;
     if (state.age === 1) {
       if (!has("substation") && !yardHasPad("substation")) return { text: "This yard has no pad for a power cabinet. Click BESS ($40K, +2 MW) for the evening peak; a cabinet can go in at the next station." };
       if (!has("substation") && !has("bess") && !canAfford(BUILD.substation.cost)) return { text: "Next: power for the 5-9 pm peak. Click BESS ($40K, +2 MW) now; a power cabinet ($70K, +5 MW) comes next and is needed for Megawatt." };
@@ -3679,11 +3682,25 @@
     }
     return null;
   }
+  // Core compound is 7×7 (city ± 3). An outer ring (city ± 4) is added only where it does not
+  // step inside another city's core, so the starter yard has room for a BESS and the coupler
+  // after the cabinet and lounge, without stealing a neighbor's plot.
+  const PLOT_CORE = 3;
+  const PLOT_RING = 4;
+  function nearOtherCore(city, c, r) {
+    for (const other of cities) {
+      if (other === city) continue;
+      if (Math.max(Math.abs(c - other.col), Math.abs(r - other.row)) <= PLOT_CORE) return true;
+    }
+    return false;
+  }
   function claimPlot(city) {
     const ci = cities.indexOf(city);
-    for (let r = city.row - 3; r <= city.row + 3; r++) {
-      for (let c = city.col - 3; c <= city.col + 3; c++) {
+    for (let r = city.row - PLOT_RING; r <= city.row + PLOT_RING; r++) {
+      for (let c = city.col - PLOT_RING; c <= city.col + PLOT_RING; c++) {
         if (!inside(c, r)) continue;
+        const ring = Math.max(Math.abs(c - city.col), Math.abs(r - city.row));
+        if (ring > PLOT_CORE && nearOtherCore(city, c, r)) continue;
         const cur = plotOf[idx(c, r)];
         if (cur >= 0 && cur !== ci) continue;
         plotOf[idx(c, r)] = ci;
@@ -3875,11 +3892,15 @@
     }, 4000);
     let last = performance.now();
     const loop = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const elapsed = (now - last) / 1000;
       last = now;
+      // Cap only a long stall (background tab). Frames here hitch to ~450ms; a 0.05s or 0.25s cap
+      // made 4x run at about 3.4x. One second keeps 4x and 8x honest without jumping a hidden tab.
+      const dt = Math.min(1, elapsed);
+      const dtPan = Math.min(0.05, elapsed);
       if (!state.frozen) {
         if (state.speed > 0) simulate(dt * state.speed);
-        doPan(dt);
+        doPan(dtPan);
       }
       draw();
       syncHud();
@@ -3931,12 +3952,13 @@
         // Canonical compound first (the dressed-compound layout: a dispenser row, lounge by the HQ,
         // power at the back), then the nearest free spot that doesn't jam against another kit.
         const PREF = {
-          dc: [[2, -3], [3, -3], [-3, 2], [-3, 3], [3, 2], [2, 3], [0, 3]], bess: [[0, -3], [-2, -3], [3, 1], [-3, 2], [2, 3], [-3, -1]],
-          lounge: [[2, 2], [1, 2], [2, 1]], warehouse: [[2, -1]], mcs: [[3, -3], [-3, -3], [3, 3]], market: [[0, 2]], substation: [[2, 1], [-2, 2], [0, 3], [-3, 0]],
+          dc: [[2, -3], [3, -3], [-3, 2], [-3, 3], [3, 2], [2, 3], [0, 3]], bess: [[1, -4], [3, -4], [-4, 0], [4, 1], [0, 4], [-1, -4], [0, -3], [3, 1]],
+          // Lounge sits on the open front/right of the HQ, not against its door.
+          lounge: [[3, 3], [4, 2], [2, 4], [4, 3], [3, 2]], warehouse: [[-3, 3], [-4, 2], [4, -2], [-3, 2]], mcs: [[3, -3], [-3, -3], [3, 3]], market: [[0, 2]], substation: [[2, 1], [-2, 2], [0, 3], [-3, 0]],
         };
         const crowd = (dc, dr) => buildings.filter((b) => Math.abs(b.col + b.w / 2 - (city.col + dc + 0.5)) < 1.6 && Math.abs(b.row + b.h / 2 - (city.row + dr + 0.5)) < 1.6).length;
         const offs = [];
-        for (let dr = -3; dr <= 3; dr++) for (let dc = -3; dc <= 3; dc++) offs.push([dc, dr]);
+        for (let dr = -4; dr <= 4; dr++) for (let dc = -4; dc <= 4; dc++) offs.push([dc, dr]);
         const score = (o) => Math.hypot(o[0] - 1, o[1] + 1) + crowd(o[0], o[1]) * 1.5;
         offs.sort((a, b) => score(a) - score(b));
         offs.unshift(...(PREF[kind] || []));

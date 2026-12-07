@@ -64,24 +64,26 @@
    "bottom_y": 242
   },
   "buildings/solar_carport": {
-   "file": "buildings/solar_carport.png",
-   "w": 392,
-   "h": 330,
-   "anchor": {
-    "x": 184,
-    "y": 238
-   },
-   "bottom_y": 326
-  },
-  "buildings/crew_depot": {
-   "file": "buildings/crew_depot.png",
+   "file": "buildings/solar_carport.webp",
    "w": 400,
-   "h": 295,
+   "h": 248,
+   "source": "OpenAI image API, Zaps Empire r12 art pass Dec 2026",
    "anchor": {
-    "x": 196,
+    "x": 200,
     "y": 184
    },
-   "bottom_y": 291
+   "bottom_y": 248
+  },
+  "buildings/crew_depot": {
+   "file": "buildings/crew_depot.webp",
+   "w": 400,
+   "h": 258,
+   "source": "OpenAI image API, Zaps Empire r12 art pass Dec 2026",
+   "anchor": {
+    "x": 200,
+    "y": 191
+   },
+   "bottom_y": 258
   },
   "vehicles/ev_hatch": {
    "file": "vehicles/ev_hatch.png",
@@ -363,7 +365,7 @@
     "y": 200
    },
    "bottom_y": 200,
-   "game_scale": 0.95
+   "game_scale": 1.45
   },
   "buildings/dc_coupler": {
    "file": "buildings/dc_coupler.webp",

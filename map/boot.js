@@ -13,15 +13,15 @@ import { createModel } from "../vendor/usaciv/js/ext/layers/model.js";
 import { makeLayers } from "../vendor/usaciv/js/ext/layers/layers.js";
 import { tips } from "../vendor/usaciv/js/ext/layers/tips.js";
 import { createEmpireLayer, empireSites } from "./sites.js";
-import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js?v=r11";
+import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js?v=r12";
 import { buildNetworkLenses } from "./network-lenses.js";
-import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r11";
-import { artImage, setArtSlot } from "./art-slots.js?v=r11";
+import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r12";
+import { artImage, setArtSlot } from "./art-slots.js?v=r12";
 
 const TOP = 40;
 const $ = (id) => document.getElementById(id);
 
-const DATA_V = "r11";
+const DATA_V = "r12";
 async function loadJSON(name) {
   const r = await fetch(`data/map/${name}.json?v=${DATA_V}`);
   if (!r.ok) throw new Error(`data/map/${name}.json HTTP ${r.status}`);

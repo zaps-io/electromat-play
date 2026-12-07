@@ -562,7 +562,7 @@ function badgeFor(badges, city) {
 /** Population floor for a hex radius in screen px: national view shows the big metros, close zoom everything. */
 function popFloor(Rpx) {
   // Slightly hungrier floors so the Northeast corridor does not wear a plate on every mid-size city at country zoom.
-  return Rpx < 5 ? 2.2e6 : Rpx < 8 ? 9e5 : Rpx < 14 ? 4e5 : Rpx < 24 ? 2.2e5 : Rpx < 40 ? 1.2e5 : Rpx < 70 ? 5e4 : 0;
+  return Rpx < 5 ? 4.5e6 : Rpx < 8 ? 1.8e6 : Rpx < 14 ? 6e5 : Rpx < 24 ? 2.2e5 : Rpx < 40 ? 1.2e5 : Rpx < 70 ? 5e4 : 0;
 }
 
 /**
@@ -647,7 +647,7 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
       // Nudge left/right so a tight corridor (Northeast) can still keep the bigger plates.
       const ox = x;
       let placedAlt = false;
-      for (const [dx, dy] of [[-Math.ceil(width * 0.55), 0], [Math.ceil(width * 0.55), 0], [0, -14], [0, 16]]) {
+      for (const [dx, dy] of [[-Math.ceil(width * 0.7), 0], [Math.ceil(width * 0.7), 0], [0, -22], [0, 24], [-Math.ceil(width * 0.9), -18], [Math.ceil(width * 0.9), 18]]) {
         x = ox + dx;
         y = Math.round(sy - Math.max(10, Rpx * (cityIsDot(city, Rpx) ? 0.55 : 0.75)) - height) + dy;
         ptr = Math.round(Math.max(9, Math.min(width - 9, sx - x)));

@@ -132,6 +132,11 @@ body.view-yard .panel {
 
 .clock-block button.on { background: var(--red); border-color: #ffd0c8; }
 
+@media (max-width: 760px) {
+  .clock-block button { width: 36px; }
+  body.view-yard .clock-block { gap: 2px; }
+}
+
 .wordmark {
   position: fixed;
   top: 3px;

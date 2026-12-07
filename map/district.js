@@ -1,10 +1,10 @@
 // Stylized district map. Geometry is baked from OpenStreetMap and simplified.
 // Map data (c) OpenStreetMap contributors. No business names, no map tiles.
-import { forecast } from "./charge.js?v=r11";
-import { artImage } from "./art-slots.js?v=r11";
+import { forecast } from "./charge.js?v=r12";
+import { artImage } from "./art-slots.js?v=r12";
 
 // Cream veil strength per metro: busier textures get more, so labels stay readable.
-const VEIL = { "31080": 0.3, "35620": 0.22 };
+const VEIL = { "31080": 0.16, "35620": 0.12 };
 
 function hashStr(s) {
   let h = 2166136261;
@@ -624,12 +624,14 @@ function paintLandUse(ctx, view, plan, w, h) {
       ctx.rect(x, y, rw, rh);
       ctx.clip();
       ctx.translate(off, off);
+      ctx.filter = "saturate(1.55) contrast(1.08)";
       ctx.fillStyle = pats[kind] || pats.residential;
       ctx.fillRect(x - off - 1, y - off - 1, rw + 2, rh + 2);
+      ctx.filter = "none";
       ctx.restore();
     }
   }
-  ctx.fillStyle = `rgba(245,240,232,${VEIL[plan.cityId] ?? 0.12})`;
+  ctx.fillStyle = `rgba(245,240,232,${VEIL[plan.cityId] ?? 0.04})`;
   ctx.fillRect(0, 0, w, h);
   return true;
 }
