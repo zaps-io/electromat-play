@@ -2679,6 +2679,7 @@
     const cap = gridCap();
     $("res-grid").textContent = `${used % 1 ? used.toFixed(1) : used}/${cap}`;
     $("chip-grid").classList.toggle("brown", isBrownout());
+    $("m-build")?.classList.toggle("suggest", isBrownout() && state.age >= 1 && !document.body.classList.contains("m-sheet-build"));
     $("res-permits").textContent = Math.floor(state.res.permits);
     $("res-copper").textContent = Math.floor(state.res.copper);
     $("res-steel").textContent = Math.floor(state.res.steel);

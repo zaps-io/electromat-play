@@ -980,3 +980,4 @@ body.view-yard #coach-ring.pad { box-shadow: 0 0 18px #ffcf5a, inset 0 0 12px rg
 /* Round 8: brownout fixes glow in the build bar */
 #cmd button.suggest { border-color: #ffcf5a !important; box-shadow: 0 0 0 2px rgba(255, 207, 90, 0.55), 0 0 14px rgba(255, 207, 90, 0.5); animation: coach-pulse 1.1s ease-in-out infinite; }
 #build-hint.go { cursor: pointer; text-decoration: underline; text-decoration-color: rgba(201, 164, 92, 0.6); text-underline-offset: 3px; }
+#m-build.suggest { border-color: #ffcf5a !important; box-shadow: 0 0 0 2px rgba(255, 207, 90, 0.55), 0 0 14px rgba(255, 207, 90, 0.5); animation: coach-pulse 1.1s ease-in-out infinite; }
