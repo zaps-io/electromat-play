@@ -1,7 +1,7 @@
 // Stylized district map. Geometry is baked from OpenStreetMap and simplified.
 // Map data (c) OpenStreetMap contributors. No business names, no map tiles.
-import { forecast } from "./charge.js?v=r8";
-import { artImage } from "./art-slots.js?v=r8";
+import { forecast } from "./charge.js?v=r9";
+import { artImage } from "./art-slots.js?v=r9";
 
 // Cream veil strength per metro: busier textures get more, so labels stay readable.
 const VEIL = { "31080": 0.3, "35620": 0.22 };
@@ -535,45 +535,128 @@ function drawTicks(ctx, view, w, h) {
   ctx.restore();
 }
 
+
+// Western desert metros get a sand fringe; everyone else fades into paler residential lots.
+const ARID = new Set(["38060", "46060", "29820", "41100", "10740", "21340", "39900", "24300", "22380", "12540", "41740", "31080"]);
+
+function inRing(ring, x, y) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-9) + xi)) inside = !inside;
+  }
+  return inside;
+}
+
+function inParks(plan, u, v) {
+  const parks = plan.parks || [];
+  for (const ring of parks) if (ring && ring.length > 2 && inRing(ring, u, v)) return true;
+  return false;
+}
+
+function landKind(plan, u, v, cx, cy, span) {
+  if (inParks(plan, u, v)) return "park";
+  const dx = (u - cx) / span;
+  const dy = (v - cy) / span;
+  const r = Math.hypot(dx, dy);
+  const ang = Math.atan2(dy, dx);
+  const seed = hashStr(plan.cityId || "") + ((u * 17) | 0) * 13 + ((v * 11) | 0);
+  const jitter = unit(seed) - 0.5;
+  // One industrial wedge on the mid-ring so freight districts read at a glance.
+  const wedge = (plan.cityId || "").length % 6;
+  const a0 = -Math.PI + wedge * (Math.PI / 3);
+  if (r > 0.22 && r < 0.62 && Math.abs(((ang - a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.55) return "industrial";
+  if (r + jitter * 0.08 < 0.2) return "commercial";
+  if (r + jitter * 0.1 < 0.58) return "residential";
+  if (r + jitter * 0.08 < 0.78) return unit(seed + 9) < 0.55 ? "residential" : (ARID.has(plan.cityId) ? "desert" : "residential");
+  return ARID.has(plan.cityId) ? "desert" : (unit(seed + 3) < 0.2 ? "park" : "residential");
+}
+
+// SimCity-style tiled ground for every metro. Vector freeways, water and labels paint on top.
+function paintLandUse(ctx, view, plan, w, h) {
+  const img = (k) => artImage("landTile", k);
+  const desert = img("desert") || img("residential");
+  const residential = img("residential") || desert;
+  const commercial = img("commercial") || residential;
+  const industrial = img("industrial") || commercial;
+  const park = img("park") || residential;
+  if (!desert || !residential) return false;
+  const tiles = { desert, residential, commercial, industrial, park };
+  ctx.fillStyle = "#ece5d6";
+  ctx.fillRect(0, 0, w, h);
+  const fw = view.mercator ? view.fw : 1;
+  const fh = view.mercator ? view.fh : 1;
+  const grid = plan.grid;
+  const step = (view.mercator && grid && grid.step) ? grid.step : (view.mercator ? Math.min(fw, fh) / 18 : 0.07);
+  const cx = view.mercator ? (view.focus?.cx ?? fw / 2) : 0.5;
+  const cy = view.mercator ? (view.focus?.cy ?? fh / 2) : 0.5;
+  const span = view.mercator ? Math.max(view.focus?.cw || fw, view.focus?.ch || fh) * 0.62 : 0.55;
+  const x0 = view.mercator && grid ? grid.x - Math.ceil((grid.x || 0) / step) * step : (view.mercator ? 0 : (view.minx ?? 0));
+  const y0 = view.mercator && grid ? grid.y - Math.ceil((grid.y || 0) / step) * step : (view.mercator ? 0 : (view.miny ?? 0));
+  const x1 = view.mercator ? fw + step : (view.maxx ?? 1);
+  const y1 = view.mercator ? fh + step : (view.maxy ?? 1);
+  const pats = {};
+  for (const [k, im] of Object.entries(tiles)) pats[k] = ctx.createPattern(im, "repeat");
+  for (let u = x0; u < x1; u += step) {
+    for (let v = y0; v < y1; v += step) {
+      const kind = landKind(plan, u + step / 2, v + step / 2, cx, cy, span);
+      const a = locate(view, u, v, w, h);
+      const b = locate(view, u + step, v + step, w, h);
+      const x = Math.min(a[0], b[0]);
+      const y = Math.min(a[1], b[1]);
+      const rw = Math.abs(b[0] - a[0]) + 1;
+      const rh = Math.abs(b[1] - a[1]) + 1;
+      if (x + rw < 0 || y + rh < 0 || x > w || y > h) continue;
+      const seed = hashStr(plan.cityId || "") + ((u / step) | 0) * 31 + ((v / step) | 0);
+      const off = (unit(seed) * 240) | 0;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, rw, rh);
+      ctx.clip();
+      ctx.translate(off, off);
+      ctx.fillStyle = pats[kind] || pats.residential;
+      ctx.fillRect(x - off - 1, y - off - 1, rw + 2, rh + 2);
+      ctx.restore();
+    }
+  }
+  ctx.fillStyle = `rgba(245,240,232,${VEIL[plan.cityId] ?? 0.12})`;
+  ctx.fillRect(0, 0, w, h);
+  return true;
+}
+
+function paintPlate(ctx, view, plan, w, h) {
+  const base = artImage("districtBase", plan.cityId);
+  if (!base) return;
+  let rx = 0, ry = 0, rw = w, rh = h;
+  if (view.mercator) {
+    const a = locate(view, 0, view.fh, w, h);
+    const b = locate(view, view.fw, 0, w, h);
+    rx = a[0]; ry = a[1]; rw = b[0] - a[0]; rh = b[1] - a[1];
+  }
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(rx, ry, rw, rh);
+  ctx.clip();
+  const s = Math.max(rw / base.naturalWidth, rh / base.naturalHeight);
+  const dw = base.naturalWidth * s;
+  const dh = base.naturalHeight * s;
+  ctx.globalAlpha = 0.42;
+  ctx.drawImage(base, rx + (rw - dw) / 2, ry + (rh - dh) / 2, dw, dh);
+  ctx.restore();
+}
+
 export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
   const view = viewFor(plan);
   ctx.clearRect(0, 0, w, h);
-  // Generated ground textures are keyed by metro id. Metros without one keep the vector base.
-  // One consistent vector style for every metro. The painted ground textures stay in the repo and can be
-  // switched back on with ?art=1 (they only cover the 4:3 core).
-  const base = new URLSearchParams(location.search).has("art") ? artImage("districtBase", plan.cityId) : null;
-  if (base) {
-    // Cover-fit into the baked frame (or the whole canvas for unframed plans) so the texture is
-    // never stretched and never runs past the data. Roads, water and labels are drawn on top.
-    let rx = 0;
-    let ry = 0;
-    let rw = w;
-    let rh = h;
-    if (view.mercator) {
-      const a = locate(view, 0, view.fh, w, h);
-      const b = locate(view, view.fw, 0, w, h);
-      rx = a[0]; ry = a[1]; rw = b[0] - a[0]; rh = b[1] - a[1];
-      ctx.fillStyle = "#ece5d6";
-      ctx.fillRect(0, 0, w, h);
-    }
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(rx, ry, rw, rh);
-    ctx.clip();
-    const s = Math.max(rw / base.naturalWidth, rh / base.naturalHeight);
-    const dw = base.naturalWidth * s;
-    const dh = base.naturalHeight * s;
-    ctx.drawImage(base, rx + (rw - dw) / 2, ry + (rh - dh) / 2, dw, dh);
-    ctx.fillStyle = `rgba(245,240,232,${VEIL[plan.cityId] ?? 0.16})`; // veil keeps labels readable
-    ctx.fillRect(rx, ry, rw, rh);
-    ctx.restore();
-    if (view.mercator) {
-      ctx.strokeStyle = "rgba(30, 30, 36, 0.35)";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
-    }
-  }
-  else if (view.mercator) {
+  // SimCity-style land-use tiles are the default ground for every metro. Vector freeways, water
+  // and labels paint on top. Pass ?art=0 to fall back to the plain vector grid.
+  const artOff = new URLSearchParams(location.search).get("art") === "0";
+  const tiled = !artOff && paintLandUse(ctx, view, plan, w, h);
+  if (tiled) {
+    // Softly keep the Phoenix / LA / NYC painted cores so those three still feel specific,
+    // without leaving empty bands around the 4:3 plate.
+    // Painted cores are refreshed from the same tile set; no old-plate overlay.
+  } else if (view.mercator) {
     ctx.fillStyle = "#f4f0e8";
     ctx.fillRect(0, 0, w, h);
     mileBasemap(ctx, view, plan, w, h);
@@ -618,7 +701,7 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
       });
       ctx.closePath();
     }
-    ctx.fillStyle = "rgba(140, 183, 112, 0.78)";
+    ctx.fillStyle = "rgba(140, 183, 112, 0.28)";
     ctx.fill();
     ctx.strokeStyle = "rgba(76, 120, 66, 0.7)";
     ctx.lineWidth = 1;

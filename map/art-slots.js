@@ -6,6 +6,15 @@
 // Art made with the OpenAI image API, Dec 2026. Sprites live in assets/sprites/sprites.json.
 
 export const artSlots = {
+  // Reusable SimCity-style land-use tiles, painted under vector freeways / water / labels.
+  landTile: {
+    residential: "assets/art/tiles/residential.webp",
+    commercial: "assets/art/tiles/commercial.webp",
+    industrial: "assets/art/tiles/industrial.webp",
+    desert: "assets/art/tiles/desert.webp",
+    park: "assets/art/tiles/park.webp",
+  },
+  // Optional painted cores (Phoenix / LA / NYC). Soft overlay on the tile mosaic.
   districtBase: {
     "38060": "assets/art/phoenix-base.webp", // Phoenix
     "31080": "assets/art/la-base.webp", // Los Angeles
