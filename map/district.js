@@ -790,9 +790,12 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
     const [x, y] = locate(view, lot.x, lot.y, w, h);
     ctx.fillStyle = "rgba(245, 240, 232, 0.85)";
     ctx.fillRect(x - 12, y - 8, 24, 16);
+    ctx.setLineDash([5, 3]);
+    ctx.strokeStyle = "rgba(245, 240, 232, 0.95)";
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(x - 12, y - 8, 24, 16);
     ctx.strokeStyle = "#0a7f99";
     ctx.lineWidth = 2;
-    ctx.setLineDash([5, 3]);
     ctx.strokeRect(x - 12, y - 8, 24, 16);
     ctx.setLineDash([]);
     placed.push({ x: x - 13, y: y - 9, w: 26, h: 18 });

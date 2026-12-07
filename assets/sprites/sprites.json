@@ -305,7 +305,7 @@
     "y": 359
    },
    "bottom_y": 359,
-   "game_scale": 2.0
+   "game_scale": 1.65
   },
   "buildings/bess_container": {
    "file": "buildings/bess_container.webp",

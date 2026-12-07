@@ -198,7 +198,7 @@ function main(bundle) {
     const zaps = artImage("markers", "zaps");
     const rival = artImage("markers", "rival");
     if (!zaps && !rival) return;
-    const s = Math.max(12, Math.min(20, 7 * cam.scale));
+    const s = Math.max(16, Math.min(26, 10 * cam.scale));
     for (const site of empireSites(empire, pack)) {
       const city = cities.find((c) => c.id === site.city);
       if (!city) continue;

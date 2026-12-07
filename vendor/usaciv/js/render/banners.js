@@ -647,8 +647,9 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
       // Nudge left/right so a tight corridor (Northeast) can still keep the bigger plates.
       const ox = x;
       let placedAlt = false;
-      for (const dx of [-Math.ceil(width * 0.55), Math.ceil(width * 0.55)]) {
+      for (const [dx, dy] of [[-Math.ceil(width * 0.55), 0], [Math.ceil(width * 0.55), 0], [0, -14], [0, 16]]) {
         x = ox + dx;
+        y = Math.round(sy - Math.max(10, Rpx * (cityIsDot(city, Rpx) ? 0.55 : 0.75)) - height) + dy;
         ptr = Math.round(Math.max(9, Math.min(width - 9, sx - x)));
         tab = tiered && badge0 ? TAB_H : 0;
         rect = { x: x - GAP_X, y: y - GAP_Y - tab, w: width + 2 * GAP_X, h: height + POINTER + 2 * GAP_Y + tab };

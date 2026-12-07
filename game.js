@@ -1707,8 +1707,9 @@
             g.save();
             poly(g, pts);
             g.clip();
-            g.globalCompositeOperation = "overlay";
-            g.globalAlpha = state.age >= 1 ? 0.35 : 0.3;
+            // Multiply keeps the warm gravel tan; overlay was cooling the dressed pad to charcoal.
+            g.globalCompositeOperation = "multiply";
+            g.globalAlpha = 0.28;
             g.fillStyle = groundPat;
             g.fillRect(pts[0].x - TW, pts[0].y - TH, TW * 2, TH * 2);
             g.restore();
@@ -1716,9 +1717,10 @@
           blendEdges(g, c, r);
           const o = owner[idx(c, r)];
           if (o) {
+            const zapsPad = o === FACTION.zaps && (biome[idx(c, r)] === GRAVEL || biome[idx(c, r)] === ROAD);
             poly(g, pts);
             g.fillStyle = FACTION_COLOR[o];
-            g.globalAlpha = 0.15;
+            g.globalAlpha = zapsPad ? 0.05 : 0.15;
             g.fill();
             g.globalAlpha = 1;
           }
@@ -1994,13 +1996,13 @@
     // cabinet sit beside it. The larger DC coupler sits against the BESS.
     if (b.kind === "substation") {
       drawSprite(g, "buildings/rectifier_combiner", b.col + b.w * 0.72, b.row - 0.28, { w: 0.8, h: 0.5 });
-      drawSprite(g, "buildings/controls_cabinet", b.col - 0.2, b.row + 0.55, { w: 0.28, h: 0.28 });
+      drawSprite(g, "buildings/controls_cabinet", b.col - 0.15, b.row - 0.45, { w: 0.28, h: 0.28 });
     } else if (b.kind === "bess") {
       drawSprite(g, "buildings/dc_coupler", b.col + b.w * 0.7, b.row + 0.08, { w: 0.72, h: 0.55, scale: 1.08 });
     }
   }
   function drawBuildingBody(g, b) {
-    if (drawSprite(g, spriteKey(b.kind), b.col, b.row, { w: b.w, h: b.h, scale: b.kind === "mcs" ? 0.82 : 1 })) {
+    if (drawSprite(g, spriteKey(b.kind), b.col, b.row, { w: b.w, h: b.h, scale: b.kind === "mcs" ? 0.82 : b.kind === "substation" ? 0.84 : 1 })) {
       if (b.done) drawKitExtras(g, b);
       return;
     }
@@ -3929,8 +3931,8 @@
         // Canonical compound first (the dressed-compound layout: a dispenser row, lounge by the HQ,
         // power at the back), then the nearest free spot that doesn't jam against another kit.
         const PREF = {
-          dc: [[2, -3], [3, -3], [-3, 2], [-3, 3], [3, 2], [2, 3], [0, 3]], bess: [[0, -3], [-2, -3]],
-          lounge: [[0, -1]], warehouse: [[2, -1]], mcs: [[3, -3], [-3, -3], [3, 3]], market: [[0, 2]], substation: [[2, 1], [-2, 2], [0, 3], [-3, 0]],
+          dc: [[2, -3], [3, -3], [-3, 2], [-3, 3], [3, 2], [2, 3], [0, 3]], bess: [[0, -3], [-2, -3], [3, 1], [-3, 2], [2, 3], [-3, -1]],
+          lounge: [[2, 2], [1, 2], [2, 1]], warehouse: [[2, -1]], mcs: [[3, -3], [-3, -3], [3, 3]], market: [[0, 2]], substation: [[2, 1], [-2, 2], [0, 3], [-3, 0]],
         };
         const crowd = (dc, dr) => buildings.filter((b) => Math.abs(b.col + b.w / 2 - (city.col + dc + 0.5)) < 1.6 && Math.abs(b.row + b.h / 2 - (city.row + dr + 0.5)) < 1.6).length;
         const offs = [];
