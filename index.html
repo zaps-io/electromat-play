@@ -14,7 +14,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="vendor/usaciv/css/map.css?v=usaciv-map" />
-    <link rel="stylesheet" href="styles.css?v=r9" />
+    <link rel="stylesheet" href="styles.css?v=r10" />
   </head>
   <body>
     <script>
@@ -175,7 +175,10 @@
         </div>
       </section>
 
-      <p id="build-hint">Click a crew truck, press W, then click a pad.</p>
+      <div id="hint-row">
+        <p id="build-hint">Click a crew truck, press W, then click a pad.</p>
+        <button type="button" id="hint-act" hidden>Found</button>
+      </div>
       <div id="cmd-tip" hidden></div>
       <div id="cmd" aria-label="Command card"></div>
       <div id="notes" aria-label="Notifications"></div>
@@ -188,8 +191,8 @@
       </nav>
     </div>
 
-    <script src="game.js?v=r9"></script>
-    <script type="module" src="map/boot.js?v=r9"></script>
-    <script src="tutorial.js?v=r9"></script>
+    <script src="game.js?v=r10"></script>
+    <script type="module" src="map/boot.js?v=r10"></script>
+    <script src="tutorial.js?v=r10"></script>
   </body>
 </html>

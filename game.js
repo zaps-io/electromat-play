@@ -10,7 +10,7 @@
 
   const TW = 64;
   const TH = 32;
-  const COLS = 132;
+  const COLS = 228;
   const ROWS = 88;
   const ORIGIN_X = -ROWS * (TW / 2) - 24;
   const ORIGIN_Y = -78;
@@ -253,39 +253,39 @@
       ["dallas", "Dallas", 117, 64, 180],
       // Extra compounds sit on free tiles. The hex map, not this grid, is their geography.
       // I-5
-      ["seattle", "Seattle", 8, 8, 150],
-      ["portland", "Portland", 18, 8, 120],
-      ["sanfrancisco", "San Francisco", 28, 8, 160],
-      ["bakersfield", "Bakersfield", 98, 8, 70],
-      ["fresno", "Fresno", 108, 8, 90],
+      ["seattle", "Seattle", 40, 37, 150],
+      ["portland", "Portland", 33, 39, 120],
+      ["sanfrancisco", "San Francisco", 17, 49, 160],
+      ["bakersfield", "Bakersfield", 32, 50, 70],
+      ["fresno", "Fresno", 25, 49, 90],
       // I-80
-      ["omaha", "Omaha", 118, 8, 80],
-      ["desmoines", "Des Moines", 68, 8, 70],
-      ["chicago", "Chicago", 78, 8, 220],
-      ["toledo", "Toledo", 88, 8, 60],
-      ["cleveland", "Cleveland", 98, 18, 90],
+      ["omaha", "Omaha", 126, 52, 80],
+      ["desmoines", "Des Moines", 135, 52, 70],
+      ["chicago", "Chicago", 158, 52, 220],
+      ["toledo", "Toledo", 174, 53, 60],
+      ["cleveland", "Cleveland", 181, 53, 90],
       // I-40
-      ["amarillo", "Amarillo", 108, 18, 40],
-      ["oklahomacity", "Oklahoma City", 118, 18, 110],
-      ["littlerock", "Little Rock", 98, 28, 70],
-      ["memphis", "Memphis", 108, 28, 100],
-      ["nashville", "Nashville", 118, 28, 120],
-      ["knoxville", "Knoxville", 98, 38, 80],
+      ["amarillo", "Amarillo", 98, 60, 40],
+      ["oklahomacity", "Oklahoma City", 116, 57, 110],
+      ["littlerock", "Little Rock", 137, 62, 70],
+      ["memphis", "Memphis", 147, 62, 100],
+      ["nashville", "Nashville", 161, 60, 120],
+      ["knoxville", "Knoxville", 173, 61, 80],
       // I-10
-      ["sanantonio", "San Antonio", 108, 38, 140],
-      ["houston", "Houston", 118, 38, 200],
-      ["batonrouge", "Baton Rouge", 98, 48, 80],
-      ["neworleans", "New Orleans", 108, 48, 90],
-      ["jacksonville", "Jacksonville", 118, 48, 120],
+      ["sanantonio", "San Antonio", 107, 68, 140],
+      ["houston", "Houston", 122, 69, 200],
+      ["batonrouge", "Baton Rouge", 141, 68, 80],
+      ["neworleans", "New Orleans", 148, 69, 90],
+      ["jacksonville", "Jacksonville", 183, 69, 120],
       // I-95
-      ["miami", "Miami", 8, 78, 180],
-      ["savannah", "Savannah", 18, 78, 50],
-      ["richmond", "Richmond", 28, 78, 90],
-      ["washington", "Washington", 98, 58, 180],
-      ["baltimore", "Baltimore", 8, 68, 140],
-      ["philadelphia", "Philadelphia", 18, 68, 180],
-      ["newyork", "New York", 88, 78, 240],
-      ["boston", "Boston", 98, 78, 160],
+      ["miami", "Miami", 191, 75, 180],
+      ["savannah", "Savannah", 188, 63, 50],
+      ["richmond", "Richmond", 199, 58, 90],
+      ["washington", "Washington", 204, 52, 180],
+      ["baltimore", "Baltimore", 206, 60, 140],
+      ["philadelphia", "Philadelphia", 211, 55, 180],
+      ["newyork", "New York", 216, 50, 240],
+      ["boston", "Boston", 222, 54, 160],
     ];
     for (const [id, name, col, row, demand] of placed) {
       cities.push({
@@ -991,11 +991,7 @@
     const home = cities.find((x) => x.owner === f);
     const open = cities.filter((x) => !x.owner && !x.lockedRival && !x.metro);
     if (open.length < 4) return; // always leave room to grow
-    // Overflow eastern depots were packed onto leftover board tiles near Phoenix, so raw
-    // col/row distance would file permits in "Philadelphia". Prefer the western corridor first.
-    const WEST = new Set(["sacramento","reno","slc","grandjunction","denver","la","vegas","stgeorge","flagstaff","phoenix","sandiego","tucson","santafe","albuquerque","elpaso","dallas","seattle","portland","sanfrancisco","bakersfield","fresno"]);
-    const pool = open.filter((x) => WEST.has(x.id));
-    const list = (pool.length ? pool : open).slice();
+    const list = open.slice();
     list.sort((a, b) => Math.hypot(a.col - home.col, a.row - home.row) - Math.hypot(b.col - home.col, b.row - home.row));
     const city = list[0];
     state.claim = { id: city.id, f, at: state.time + 90 };
@@ -2496,7 +2492,16 @@
     const drawables = [];
     for (const n of nodes) drawables.push({ z: depthY(n.col, n.row), draw: () => seen(n.col, n.row) && drawNode(ctx, n) });
     for (const b of buildings) drawables.push({ z: depthY(b.col + b.w / 2, b.row + b.h / 2), draw: () => tileSeen(b.col, b.row) && drawBuilding(ctx, b) });
-    for (const u of units) drawables.push({ z: depthY(u.col, u.row), draw: () => seen(u.col, u.row) && drawUnit(ctx, u) });
+    const idleDrawn = new Map();
+    for (const u of units) {
+      if (u.kind === "crew" && !u.job) {
+        const home = cityOf(u)?.id || "_";
+        const n = (idleDrawn.get(home) || 0) + 1;
+        idleDrawn.set(home, n);
+        if (n > 2) continue; // keep MCS yards readable: at most two idle crews on screen per site
+      }
+      drawables.push({ z: depthY(u.col, u.row), draw: () => seen(u.col, u.row) && drawUnit(ctx, u) });
+    }
     for (const v of vehicles) drawables.push({ z: depthY(v.col, v.row), draw: () => (state.shot === "vehicles" || state.shot === "traffic" || seen(v.col, v.row)) && drawVehicle(ctx, v) });
     for (const c of convoys) if (!c.done) drawables.push({ z: depthY(c.col, c.row) + 0.2, draw: () => (state.shot === "convoy" || seen(c.col, c.row)) && drawConvoy(ctx, c) });
     drawables.sort((a, b) => a.z - b.z);
@@ -2741,10 +2746,20 @@
     ageBtn.disabled = !!gate;
     ageBtn.textContent = gate || (next ? `Research ${next.name.replace(" AGE", "")}` : "Final age");
     const hint = $("build-hint");
+    const act = $("hint-act");
+    const g = goal();
     if (hint) {
-      const go = !state.build && state.age >= 1 && !state.aging && !!goal().city;
-      hint.textContent = touchWords(buildHint()) + (go ? " ›" : "");
+      const go = !state.build && state.age >= 1 && !state.aging && !!g.city;
+      hint.textContent = touchWords(buildHint()) + (go && !(act && !act.hidden) ? " ›" : "");
       hint.classList.toggle("go", go);
+    }
+    if (act) {
+      const can = g.city && !state.build && state.age >= 1 && !state.aging && canFound(g.city).ok;
+      act.hidden = !can;
+      if (can) {
+        const city = cities.find((c) => c.id === g.city);
+        act.textContent = city ? `Found ${city.name}` : "Found";
+      }
     }
     const meta = $("select-meta");
     if (meta) meta.textContent = touchWords(meta.textContent);
@@ -3243,6 +3258,14 @@
       e.stopPropagation();
       leaveYard();
       setTimeout(() => window.__MAP__?.selectSite?.(g.city), 60);
+    });
+    $("hint-act")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const g = goal();
+      if (!g.city || !canFound(g.city).ok) return;
+      const res = foundSite(g.city);
+      if (res?.ok) enterYard(g.city);
+      else notify(res?.reason || "Cannot found here.", "info");
     });
     $("btn-age").addEventListener("click", () => {
       if (ageGate()) return;

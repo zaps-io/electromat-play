@@ -1,7 +1,7 @@
 // Stylized district map. Geometry is baked from OpenStreetMap and simplified.
 // Map data (c) OpenStreetMap contributors. No business names, no map tiles.
-import { forecast } from "./charge.js?v=r9";
-import { artImage } from "./art-slots.js?v=r9";
+import { forecast } from "./charge.js?v=r10";
+import { artImage } from "./art-slots.js?v=r10";
 
 // Cream veil strength per metro: busier textures get more, so labels stay readable.
 const VEIL = { "31080": 0.3, "35620": 0.22 };
@@ -316,10 +316,18 @@ function areaOverlap(a, b) {
 // Collision-aware district label. Tries eight sides at the circle edge, then two outer rings
 // with a leader line, shrinking the font and finally dropping the stat line. If nothing is
 // clear it takes the spot with the least overlap instead of stacking on top of a neighbour.
-function placeName(ctx, name, stat, cx, cy, radius, w, h, placed) {
-  const dirs = [[1, -1], [1, 0.2], [1, 1], [-1, -1], [-1, 0.2], [-1, 1], [0, -1], [0, 1.15]];
-  const rings = [0, 26, 52];
-  const tries = [[14, true], [12, true], [11, true], [11, false], [10, false]];
+function placeName(ctx, name, stat, cx, cy, radius, w, h, placed, opts = {}) {
+  // Sky Harbor sits just east of Downtown: try south and east first so the two names don't stack.
+  const dirs = name === "Sky Harbor"
+    ? [[1, 1], [0, 1.2], [1, 0.2], [1, -0.6], [0, -1], [-1, 1], [-1, 0.2], [-1, -1]]
+    : [[1, -1], [1, 0.2], [1, 1], [-1, -1], [-1, 0.2], [-1, 1], [0, -1], [0, 1.15]];
+  const rings = [0, 26, 52, 78];
+  const phone = w < 600;
+  const tries = opts.dropStat || (phone && opts.modest)
+    ? [[12, false], [11, false], [10, false]]
+    : phone
+      ? [[12, true], [11, true], [11, false], [10, false]]
+      : [[14, true], [12, true], [11, true], [11, false], [10, false]];
   let best = null;
   // Near first: every size (and dropping the stat line) is tried at the circle's edge before a label
   // moves out on a leader. Long leaders across a dense core read as the wrong district's name.
@@ -346,7 +354,9 @@ function placeName(ctx, name, stat, cx, cy, radius, w, h, placed) {
       }
     }
   }
-  if (best) return commit(ctx, name, stat, best.withStat, best.size, best.box, cx, cy, radius, placed);
+  // Don't pin a name on a neighbour just to place it — skip low-priority labels that still collide.
+  if (best && best.score < (opts.modest ? 16 : 28)) return commit(ctx, name, stat, best.withStat, best.size, best.box, cx, cy, radius, placed);
+  if (opts.modest) return false;
   ctx.font = "600 11px Palatino, Georgia, serif";
   ink(ctx, name, cx - ctx.measureText(name).width / 2, cy + 3);
 }
@@ -746,7 +756,7 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
     });
     // Dense cores: circles shrink with their nearest neighbour (down to 20 px on phones) instead of piling up,
     // which left no room for names next to their own circle.
-    const radius = Math.max(w < 600 ? 20 : 26, Math.min(64, gap * 0.34));
+    const radius = Math.max(w < 600 ? 16 : 24, Math.min(64, gap * 0.30));
     d._r = radius;
     d._p = centers[i];
     const t = hi === lo ? 0.55 : (valueOf(d, lens) - lo) / (hi - lo);
@@ -818,14 +828,18 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
     const db = plan.depots?.some((p) => p.district === plan.districts[b].id) ? 1 : 0;
     return db - da || valueOf(plan.districts[b], lens) - valueOf(plan.districts[a], lens);
   });
+  let rank = 0;
   for (const i of order) {
     const d = plan.districts[i];
     const stat = lens === "av" ? `${d.av.toLocaleString("en-US")} AV/day`
       : lens === "headroom" ? `${d.headroom} MW est.`
         : `${d.cars.toLocaleString("en-US")} cars/day`;
-    placeName(ctx, d.name, stat, d._p[0], d._p[1], d._r, w, h, placed);
+    const isDepot = plan.depots?.some((p) => p.district === d.id);
+    const modest = w < 600 && rank >= 3 && !isDepot;
+    rank += 1;
+    placeName(ctx, d.name, stat, d._p[0], d._p[1], d._r, w, h, placed, { modest, dropStat: modest });
   }
-  // 3. Marker captions: below, above, right, left of the marker, whichever is clear.
+  // 3. Marker captions: only when a clear gap exists (the dashed lot box is enough without "Open lot" on a name).
   ctx.font = "700 12px \"Barlow Condensed\", sans-serif";
   for (const m of markers) {
     const tw = ctx.measureText(m.text).width + 4;
@@ -842,7 +856,7 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
       if (!pick || cost < pick.cost) pick = { cost, x, y, box };
       if (cost === 0) break;
     }
-    if (!pick) pick = { x: m.x - tw / 2, y: m.y + m.r + 14, box: { x: m.x - tw / 2, y: m.y + m.r + 2, w: tw, h: 16 } };
+    if (!pick || pick.cost > 0) continue;
     placed.push(pick.box);
     ink(ctx, m.text, pick.x, pick.y);
   }
