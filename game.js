@@ -2658,6 +2658,19 @@
       el.addEventListener("click", () => { if (n.col != null) focus(n.col, n.row, Math.max(camera.zoom, 0.8)); });
       root.appendChild(el);
     }
+    fitNotes();
+  }
+  // Never show half a note: hide whatever does not fit the feed box (rechecked every second).
+  function fitNotes() {
+    const root = $("notes");
+    if (!root || !root.clientHeight) return;
+    for (const el of root.children) el.style.display = "";
+    const bottom = root.getBoundingClientRect().bottom + 1;
+    let cut = false;
+    for (const el of root.children) {
+      cut = cut || el.getBoundingClientRect().bottom > bottom;
+      if (cut) el.style.display = "none";
+    }
   }
 
   function syncHud() {
@@ -3763,7 +3776,7 @@
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
-    setInterval(pruneNotes, 1000);
+    setInterval(() => { pruneNotes(); fitNotes(); }, 1000);
     window.__EMPIRE__ = {
       view: () => state.view,
       yardId: () => state.yardCity && state.yardCity.id,

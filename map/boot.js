@@ -346,7 +346,7 @@ function main(bundle) {
       ? `This yard (${yardName}): ${compact(share.cars)} cars/day · ${compact(share.av)} AV sessions/day`
       : "";
     const line = yardLine ? `${metroLine}. ${yardLine}` : metroLine;
-    const built = `On this pad: ${kits.dc || 0} DC dispensers · ${kits.bess || 0} ESS · ${kits.lounge || 0} lounge · ${kits.market || 0} market`;
+    const built = `On this pad: ${kits.dc || 0} DC dispensers · ${kits.bess || 0} BESS ·${kits.mcs ? ` ${kits.mcs} MCS ·` : ""} ${kits.lounge || 0} lounge · ${kits.market || 0} market`;
     const depots = empire()?.depots?.(site?.id) || [];
     if ($("cv-name")) {
       $("cv-name").textContent = yard?.metro ? yard.name : city.name;
@@ -545,7 +545,7 @@ function main(bundle) {
     if (advisor.tab === "energy") {
       const ess = sites.reduce((n, s) => n + (s.owner === 1 ? (s.kits.bess || 0) : 0), 0);
       const dc = sites.reduce((n, s) => n + (s.owner === 1 ? (s.kits.dc || 0) : 0), 0);
-      return `<p>Grid ${bag.grid ?? 0}/${bag.gridCap ?? 0} MW in use. ${dc} DC dispensers and ${ess} ESS on Zaps pads.</p>
+      return `<p>Grid ${bag.grid ?? 0}/${bag.gridCap ?? 0} MW in use. ${dc} DC dispensers and ${ess} BESS on Zaps pads.</p>
         <p>Headroom is the spare megawatts after passenger and robotaxi load.</p>
         ${rec("lens", "headroom", "Show grid headroom")}
         ${rec("district", "38060", "Show the Downtown district in Phoenix", "downtown")}
@@ -562,7 +562,7 @@ function main(bundle) {
           const lot = ranked[0];
           return lot ? rec("lot", "38060", `Second depot: the ${lot.name} lot has the most headroom (estimate)`, lot.district) : "";
         })()}
-        ${rec("yard", "phoenix", "Open the Phoenix yard and add ESS")}`;
+        ${rec("yard", "phoenix", "Open the Phoenix yard and add a BESS")}`;
     }
     if (advisor.tab === "fleet") {
       const hubs = [...cities].map((c) => ({ c, av: (c.forecast || forecast(c)).av }))

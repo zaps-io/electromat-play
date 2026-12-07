@@ -474,7 +474,7 @@ body.view-yard {
   left: 12px;
   top: 52px;
   width: 248px;
-  height: 140px;
+  height: 92px; /* stops above the yard city card */
   overflow: hidden;
   z-index: 5;
   display: flex;
