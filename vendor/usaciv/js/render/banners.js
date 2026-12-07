@@ -562,7 +562,7 @@ function badgeFor(badges, city) {
 /** Population floor for a hex radius in screen px: national view shows the big metros, close zoom everything. */
 function popFloor(Rpx) {
   // Slightly hungrier floors so the Northeast corridor does not wear a plate on every mid-size city at country zoom.
-  return Rpx < 5 ? 4.5e6 : Rpx < 8 ? 1.8e6 : Rpx < 14 ? 6e5 : Rpx < 24 ? 2.2e5 : Rpx < 40 ? 1.2e5 : Rpx < 70 ? 5e4 : 0;
+  return Rpx < 5 ? 3e6 : Rpx < 8 ? 1.1e6 : Rpx < 14 ? 5e5 : Rpx < 24 ? 2.2e5 : Rpx < 40 ? 1.2e5 : Rpx < 70 ? 5e4 : 0;
 }
 
 /**

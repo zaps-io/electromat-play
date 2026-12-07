@@ -3533,7 +3533,7 @@
       if (!placed) break;
     }
     if (!buildings.some((b) => b.kind === "warehouse" && b.faction === FACTION.zaps && b.done)) {
-      const tries = [[1, 2], [-1, 2], [1, 1], [-3, 1], [0, 2]];
+      const tries = [[-3, 3], [-4, 2], [-3, 2], [4, -2], [1, 2]];
       for (const [dc, dr] of tries) {
         const c = city.col + dc;
         const r = city.row + dr;
