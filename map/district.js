@@ -1,7 +1,7 @@
 // Stylized district map. Geometry is baked from OpenStreetMap and simplified.
 // Map data (c) OpenStreetMap contributors. No business names, no map tiles.
-import { forecast } from "./charge.js?v=r10";
-import { artImage } from "./art-slots.js?v=r10";
+import { forecast } from "./charge.js?v=r11";
+import { artImage } from "./art-slots.js?v=r11";
 
 // Cream veil strength per metro: busier textures get more, so labels stay readable.
 const VEIL = { "31080": 0.3, "35620": 0.22 };
@@ -798,26 +798,40 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
     placed.push({ x: x - 13, y: y - 9, w: 26, h: 18 });
     markers.push({ text: "Open lot", x, y, r: 12 });
   }
+  function stampMarker(img, x, y, size) {
+    if (img && img.naturalWidth) {
+      const h = size * (img.naturalHeight / img.naturalWidth);
+      ctx.drawImage(img, x - size / 2, y - h * 0.72, size, h);
+      return { x: x - size / 2, y: y - h * 0.72, w: size, h };
+    }
+    return null;
+  }
   for (const pin of plan.depots || []) {
     const [x, y] = locate(view, pin.x, pin.y, w, h);
-    // Zaps red on a red demand circle vanished: give the station a dark rim and a white keyline.
-    ctx.fillStyle = "#1e1e24";
-    ctx.fillRect(x - 10, y - 10, 20, 20);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(x - 8.5, y - 8.5, 17, 17);
-    ctx.fillStyle = "#e63225";
-    ctx.fillRect(x - 7, y - 7, 14, 14);
-    placed.push({ x: x - 11, y: y - 11, w: 22, h: 22 });
+    const box = stampMarker(artImage("markers", "zaps"), x, y, 22);
+    if (!box) {
+      // Fallback: Zaps red on a red demand circle vanished, so use a dark rim and a white keyline.
+      ctx.fillStyle = "#1e1e24";
+      ctx.fillRect(x - 10, y - 10, 20, 20);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x - 8.5, y - 8.5, 17, 17);
+      ctx.fillStyle = "#e63225";
+      ctx.fillRect(x - 7, y - 7, 14, 14);
+      placed.push({ x: x - 11, y: y - 11, w: 22, h: 22 });
+    } else placed.push(box);
     markers.push({ text: pin.name === "Downtown" ? "Zaps station" : `Zaps · ${pin.name}`, x, y, r: 9 });
   }
   if (plan.rival) {
     const [x, y] = locate(view, plan.rival.x, plan.rival.y, w, h);
-    ctx.fillStyle = plan.rival.color;
-    ctx.fillRect(x - 7, y - 7, 14, 14);
-    ctx.strokeStyle = "#1e1e24";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x - 7, y - 7, 14, 14);
-    placed.push({ x: x - 8, y: y - 8, w: 16, h: 16 });
+    const box = stampMarker(artImage("markers", "rival"), x, y, 20);
+    if (!box) {
+      ctx.fillStyle = plan.rival.color;
+      ctx.fillRect(x - 7, y - 7, 14, 14);
+      ctx.strokeStyle = "#1e1e24";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x - 7, y - 7, 14, 14);
+      placed.push({ x: x - 8, y: y - 8, w: 16, h: 16 });
+    } else placed.push(box);
     markers.push({ text: `${plan.rival.name} · locked`, x, y, r: 9 });
   }
   // Keep every district centre clear, so a name never sits on a neighbour's circle and reads as its label.

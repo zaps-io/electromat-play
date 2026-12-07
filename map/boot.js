@@ -13,15 +13,15 @@ import { createModel } from "../vendor/usaciv/js/ext/layers/model.js";
 import { makeLayers } from "../vendor/usaciv/js/ext/layers/layers.js";
 import { tips } from "../vendor/usaciv/js/ext/layers/tips.js";
 import { createEmpireLayer, empireSites } from "./sites.js";
-import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js?v=r10";
+import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js?v=r11";
 import { buildNetworkLenses } from "./network-lenses.js";
-import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r10";
-import { artImage, setArtSlot } from "./art-slots.js?v=r10";
+import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r11";
+import { artImage, setArtSlot } from "./art-slots.js?v=r11";
 
 const TOP = 40;
 const $ = (id) => document.getElementById(id);
 
-const DATA_V = "r10";
+const DATA_V = "r11";
 async function loadJSON(name) {
   const r = await fetch(`data/map/${name}.json?v=${DATA_V}`);
   if (!r.ok) throw new Error(`data/map/${name}.json HTTP ${r.status}`);
@@ -190,7 +190,27 @@ function main(bundle) {
     const bag = empire()?.resources?.() || {};
     stampCharge(cities, empireSites(empire, pack), bag);
     hits = drawBanners(ctx, cam, w, state, CHARGE_YIELDS, nation);
+    drawSiteMarkers(ctx);
     minimap.draw();
+  }
+
+  function drawSiteMarkers(ctx) {
+    const zaps = artImage("markers", "zaps");
+    const rival = artImage("markers", "rival");
+    if (!zaps && !rival) return;
+    const s = Math.max(12, Math.min(20, 7 * cam.scale));
+    for (const site of empireSites(empire, pack)) {
+      const city = cities.find((c) => c.id === site.city);
+      if (!city) continue;
+      const img = site.owner === 1 ? zaps : site.owner > 1 ? rival : null;
+      if (!img) continue;
+      const [sx, sy] = city.cell != null
+        ? cam.toScreen(w.grid.cx(city.cell), w.grid.cy(city.cell))
+        : cam.toScreen(city.x, city.y);
+      if (sx < -20 || sy < -20 || sx > cam.w + 20 || sy > cam.h + 20) continue;
+      const h = s * (img.naturalHeight / img.naturalWidth);
+      ctx.drawImage(img, sx - s / 2, sy - h * 0.35, s, h);
+    }
   }
 
   function requestDraw() {

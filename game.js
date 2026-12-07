@@ -1989,8 +1989,21 @@
     drawBox(g, b.col + b.w * 0.35, b.row + b.h - 0.2, 0.7, 0.5, 12, CREAM, RED);
   }
 
+  function drawKitExtras(g, b) {
+    // Power cabinet stays its own sprite; the rectifier/combiner and a smaller controls
+    // cabinet sit beside it. The larger DC coupler sits against the BESS.
+    if (b.kind === "substation") {
+      drawSprite(g, "buildings/rectifier_combiner", b.col + b.w * 0.72, b.row - 0.28, { w: 0.8, h: 0.5 });
+      drawSprite(g, "buildings/controls_cabinet", b.col - 0.2, b.row + 0.55, { w: 0.28, h: 0.28 });
+    } else if (b.kind === "bess") {
+      drawSprite(g, "buildings/dc_coupler", b.col + b.w * 0.7, b.row + 0.08, { w: 0.72, h: 0.55, scale: 1.08 });
+    }
+  }
   function drawBuildingBody(g, b) {
-    if (drawSprite(g, spriteKey(b.kind), b.col, b.row, { w: b.w, h: b.h, scale: b.kind === "mcs" ? 0.82 : 1 })) return;
+    if (drawSprite(g, spriteKey(b.kind), b.col, b.row, { w: b.w, h: b.h, scale: b.kind === "mcs" ? 0.82 : 1 })) {
+      if (b.done) drawKitExtras(g, b);
+      return;
+    }
     dropShadow(g, b.col + b.w / 2, b.row + b.h / 2, 8 + b.w * 7, 4 + b.h * 2);
     if (b.kind === "hq") drawHQ(g, b);
     else if (b.kind === "dc") drawDC(g, b);

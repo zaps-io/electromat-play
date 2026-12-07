@@ -21,6 +21,10 @@ export const artSlots = {
     "35620": "assets/art/nyc-base.webp", // New York
   },
   yardGround: "assets/art/yard-ground.webp",
+  markers: {
+    zaps: "assets/sprites/markers/marker_zaps.webp",
+    rival: "assets/sprites/markers/marker_rival.webp",
+  },
 };
 
 const cache = new Map();
