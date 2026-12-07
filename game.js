@@ -149,6 +149,8 @@
     notes: [],
     pings: [],
     fleetAt: null,
+    brownGraceUntil: null,
+    fleetBonus: false,
     nextUndercut: 300,
     nextMonth: 60,
     wasBrown: false,
@@ -220,9 +222,12 @@
     return Math.round(used * 10) / 10;
   }
   function isBrownout() {
-    // Give the player a short window after Research Fleet to buy a BESS before the first peak bites.
-    if (state.fleetAt != null && state.time < state.fleetAt + 90) return false;
-    return gridUsed() > gridCap() + 0.001;
+    const over = gridUsed() > gridCap() + 0.001;
+    // Grace starts when the first overload would actually fire, not at the Fleet banner,
+    // so reading the new kits doesn't burn the window.
+    if (over && state.age >= 1 && state.brownGraceUntil == null) state.brownGraceUntil = state.time + 90;
+    if (state.brownGraceUntil != null && state.time < state.brownGraceUntil) return false;
+    return over;
   }
 
   function projectCities() {
@@ -407,7 +412,8 @@
   // Each new station costs more than the last (site work, permits, a bigger network to run).
   function hqCost() {
     const n = Math.max(0, zapsYards() - 1);
-    return { capital: 60000 + 45000 * n, permits: 25 + 10 * n };
+    const cap = 60000 + 45000 * Math.min(n, 3) + 35000 * Math.max(0, n - 3);
+    return { capital: cap, permits: 25 + 10 * n };
   }
   // Monthly running costs: leases, maintenance, crews. Scales with the network, so cash has to keep working.
   function upkeep() {
@@ -419,7 +425,11 @@
     u += crewsOf(FACTION.zaps).length * 250;
     let mul = state.age === 0 ? 0.5 : 1;
     // After a fair window to found a second station, a single yard costs more to run.
-    if (state.age >= 1 && zapsYards() < 2 && state.fleetAt != null && state.time >= state.fleetAt + 600) mul *= 1.6;
+    // The tax ramps over 3 minutes (visible in the goal) instead of jumping.
+    if (state.age >= 1 && zapsYards() < 2 && state.fleetAt != null) {
+      const late = (state.time - state.fleetAt - 600) / 180;
+      if (late > 0) mul *= 1 + 0.6 * Math.min(1, late);
+    }
     return Math.round(u * mul);
   }
   function cityOf(ent) {
@@ -920,7 +930,7 @@
     const sub = buildings.some((b) => b.kind === "substation" && b.faction === FACTION.zaps && b.done);
     const lounge = buildings.some((b) => b.kind === "lounge" && b.faction === FACTION.zaps && b.done);
     const owned = cities.filter((c) => c.owner === FACTION.zaps).length;
-    if (!sub) return "Need a power cabinet";
+    if (!sub) return yardHasPad("substation") ? "Need a power cabinet" : "Need a cabinet (next station)";
     if (!lounge) return "Need Lounge";
     if (owned < 3) return `Need 3 cities (${owned}/3)`;
     if (!canAfford(next.cost)) return `Need ${shortfall(next.cost)[0] || "resources"}`;
@@ -1075,6 +1085,11 @@
         if (b.faction === FACTION.zaps && !state.shot) {
           b.popAt = performance.now();
           notify(`${BUILD[b.kind]?.name || "Kit"} online`, "info", b.col, b.row);
+          if (!state.fleetBonus && (b.kind === "bess" || b.kind === "lounge")) {
+            state.fleetBonus = true;
+            state.res.capital += 15000;
+            notify("First Fleet kit: $15,000 toward your next station.", "info", b.col, b.row, "fleetbonus");
+          }
         }
         for (const u of units) if (u.job?.id === b.id) u.job = null;
       }
@@ -3553,11 +3568,14 @@
     const full = here.owner === FACTION.zaps && dcsIn(here, FACTION.zaps) >= siteSlots(here);
     const open = nearestOpen();
     const grow = open ? ` Found a station in ${open.name} (${price}) from the map.` : "";
+    const taxLeft = (state.fleetAt != null && yards < 2) ? Math.ceil(state.fleetAt + 600 - state.time) : null;
     if (state.age === 1) {
       if (!has("substation") && !yardHasPad("substation")) return { text: "This yard has no pad for a power cabinet. Click BESS ($40K, +2 MW) for the evening peak; a cabinet can go in at the next station." };
       if (!has("substation") && !has("bess") && !canAfford(BUILD.substation.cost)) return { text: "Next: power for the 5-9 pm peak. Click BESS ($40K, +2 MW) now; a power cabinet ($70K, +5 MW) comes next and is needed for Megawatt." };
       if (!has("substation")) return { text: "Next: click Power cabinet, then a pad. It feeds the row and is needed for Megawatt." };
       if (!has("lounge")) return { text: "Next: click Lounge, then a pad. Drivers pay 1.5x while they wait, and it adds a charger slot." };
+      if (taxLeft != null && taxLeft > 0 && taxLeft <= 180) return { text: `Single-yard upkeep rises in ${taxLeft}s.${grow}`, city: open?.id };
+      if (taxLeft != null && taxLeft <= 0) return { text: `Single-yard upkeep is up.${grow}`, city: open?.id, urgent: true };
       if (full && yards < 3) return { text: `${here.name} is full: ${dcsIn(here, FACTION.zaps)}/${siteSlots(here)} chargers share its drivers, so more add nothing.${grow}`, city: open?.id };
       if (yards < 3) return { text: `Megawatt needs 3 cities (${yards}/3).${grow}`, city: open?.id };
       const miss = shortfall(AGES[2].cost);
