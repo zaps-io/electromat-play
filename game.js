@@ -709,6 +709,16 @@
         return false;
       }
     }
+    if ((kind === "dc" || kind === "mcs") && state.age >= 1 && isBrownout()) {
+      const pending = buildings.some((b) => (b.kind === "substation" || b.kind === "bess") && b.faction === FACTION.zaps && !b.done);
+      if (!pending) {
+        notify(`Grid is overloaded (${gridUsed()}/${gridCap()} MW). Build a cabinet or BESS first — new chargers would stay at half pay.`, "attack", col, row, "grid-guard");
+        return false;
+      }
+    }
+    if ((kind === "dc" || kind === "mcs") && state.age >= 1 && !isBrownout() && gridUsed() + (kind === "mcs" ? 1 : 0.3) * (isPeak() ? 1.3 : 1) > gridCap() + 0.001) {
+      notify(`This kit will fill the grid (${gridUsed()}/${gridCap()} MW). A cabinet (+5) or BESS (+2) keeps the new yard from browning out.`, "attack", col, row, "grid-warn");
+    }
     payCost(spec.cost);
     const b = makeBuilding(kind, col, row, FACTION.zaps, 0);
     buildings.push(b);
@@ -790,7 +800,7 @@
   function stallCap(building) { return building.kind === "mcs" ? 1 : 2; }
 
   function spawnTraffic(building) {
-    if (vehicles.length > 42) return;
+    if (vehicles.length > 28) return;
     const kind = rollVehicle(building);
     if (!kind) return;
     if (kind === "semi" && building.kind !== "mcs") return;
@@ -804,7 +814,7 @@
       if (v.phase === "queue") queued += 1;
       else used += stallUse(v, building);
     }
-    if (queued >= cap * 3 && used + occ > cap) return;
+    if (queued >= cap * 2 && used + occ > cap) return;
     const queueing = used + occ > cap;
     const stallC = building.col + building.w * 0.45;
     const stallR = building.row + building.h + 0.2;
@@ -2502,7 +2512,18 @@
       }
       drawables.push({ z: depthY(u.col, u.row), draw: () => seen(u.col, u.row) && drawUnit(ctx, u) });
     }
-    for (const v of vehicles) drawables.push({ z: depthY(v.col, v.row), draw: () => (state.shot === "vehicles" || state.shot === "traffic" || seen(v.col, v.row)) && drawVehicle(ctx, v) });
+    const vDrawn = new Map();
+    for (const v of vehicles) {
+      const bid = v.buildingId || "_";
+      const hot = v.phase === "charge" || v.phase === "cable" || v.phase === "pay";
+      if (!hot && state.shot !== "vehicles" && state.shot !== "traffic") {
+        const n = (vDrawn.get(bid) || 0) + 1;
+        vDrawn.set(bid, n);
+        const cap = v.kind === "semi" || v.kind === "bus" ? 1 : 2;
+        if (n > cap) continue; // MCS yards stay readable: at most one extra truck, two cars, besides those charging
+      }
+      drawables.push({ z: depthY(v.col, v.row), draw: () => (state.shot === "vehicles" || state.shot === "traffic" || seen(v.col, v.row)) && drawVehicle(ctx, v) });
+    }
     for (const c of convoys) if (!c.done) drawables.push({ z: depthY(c.col, c.row) + 0.2, draw: () => (state.shot === "convoy" || seen(c.col, c.row)) && drawConvoy(ctx, c) });
     drawables.sort((a, b) => a.z - b.z);
     for (const d of drawables) d.draw();
@@ -3533,7 +3554,10 @@
     const cost = hqCost();
     if ((state.res.capital || 0) < (cost.capital || 0)) return { ok: false, reason: `Need ${money(cost.capital)} to found a station.` };
     if ((state.res.permits || 0) < (cost.permits || 0)) return { ok: false, reason: `Need ${cost.permits} permits (you have ${Math.floor(state.res.permits)}).` };
-    return { ok: true, reason: `Founding costs ${money(cost.capital)} and ${cost.permits} permits.` };
+    const tight = gridUsed() + 0.3 > gridCap() - 0.2 || isBrownout();
+    return { ok: true, gridRisk: tight, reason: tight
+      ? `Grid is tight (${gridUsed()}/${gridCap()} MW). Found the station, then build a cabinet or BESS before you fill it.`
+      : `Founding costs ${money(cost.capital)} and ${cost.permits} permits.` };
   }
 
   function buildHint() {
@@ -3767,9 +3791,15 @@
       units.push(makeUnit("crew", FACTION.zaps, city.col + 0.4, city.row + 1.6));
     }
     revealDisk(city.col, city.row, 16, 2);
-    notify(`Depot founded in ${city.name}`, "info", city.col, city.row);
+    const tight = gate.gridRisk || gridUsed() + 0.3 > gridCap() - 0.2 || isBrownout();
+    if (tight) {
+      if (state.brownGraceUntil == null || state.brownGraceUntil < state.time + 90) state.brownGraceUntil = state.time + 90;
+      notify(`Depot founded in ${city.name}. Grid is tight (${gridUsed()}/${gridCap()} MW) — build a cabinet or BESS before you fill this yard or chargers will brown out.`, "attack", city.col, city.row, "grid-found");
+    } else {
+      notify(`Depot founded in ${city.name}`, "info", city.col, city.row);
+    }
     syncHud();
-    return { ok: true, reason: "" };
+    return { ok: true, reason: "", gridRisk: tight };
   }
 
   function syncViewClass() {

@@ -561,7 +561,8 @@ function badgeFor(badges, city) {
 
 /** Population floor for a hex radius in screen px: national view shows the big metros, close zoom everything. */
 function popFloor(Rpx) {
-  return Rpx < 5 ? 2e6 : Rpx < 8 ? 7e5 : Rpx < 14 ? 2.5e5 : Rpx < 24 ? 1.5e5 : Rpx < 40 ? 1e5 : Rpx < 70 ? 4e4 : 0;
+  // Slightly hungrier floors so the Northeast corridor does not wear a plate on every mid-size city at country zoom.
+  return Rpx < 5 ? 2.2e6 : Rpx < 8 ? 9e5 : Rpx < 14 ? 4e5 : Rpx < 24 ? 2.2e5 : Rpx < 40 ? 1.2e5 : Rpx < 70 ? 5e4 : 0;
 }
 
 /**
@@ -642,7 +643,19 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
       tiered = false; // no room for the yield row: try the one-line plate
       layout();
     }
-    if (blocked(rect)) continue;
+    if (blocked(rect)) {
+      // Nudge left/right so a tight corridor (Northeast) can still keep the bigger plates.
+      const ox = x;
+      let placedAlt = false;
+      for (const dx of [-Math.ceil(width * 0.55), Math.ceil(width * 0.55)]) {
+        x = ox + dx;
+        ptr = Math.round(Math.max(9, Math.min(width - 9, sx - x)));
+        tab = tiered && badge0 ? TAB_H : 0;
+        rect = { x: x - GAP_X, y: y - GAP_Y - tab, w: width + 2 * GAP_X, h: height + POINTER + 2 * GAP_Y + tab };
+        if (!blocked(rect)) { placedAlt = true; break; }
+      }
+      if (!placedAlt) continue;
+    }
     placed.push(rect);
     const onScreen = x + width > 0 && x < cam.w && y + height > 0 && y < cam.h;
     if (!pinned && onScreen) {

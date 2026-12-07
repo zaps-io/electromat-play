@@ -842,7 +842,9 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
   // 3. Marker captions: only when a clear gap exists (the dashed lot box is enough without "Open lot" on a name).
   ctx.font = "700 12px \"Barlow Condensed\", sans-serif";
   for (const m of markers) {
+    if (m.text === "Open lot" && w < 720) continue; // phones: the dashed pad is the lot; skip the colliding caption
     const tw = ctx.measureText(m.text).width + 4;
+    const pad = m.text === "Open lot" ? 8 : 0;
     const spots = [
       [m.x - tw / 2, m.y + m.r + 14], [m.x - tw / 2, m.y - m.r - 4],
       [m.x + m.r + 4, m.y + 4], [m.x - m.r - 4 - tw, m.y + 4],
@@ -851,8 +853,9 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
     let pick = null;
     for (const [x, y] of spots) {
       const box = { x, y: y - 12, w: tw, h: 16 };
+      const padded = { x: box.x - pad, y: box.y - pad, w: box.w + 2 * pad, h: box.h + 2 * pad };
       if (box.x < 2 || box.y < 2 || box.x + box.w > w - 2 || box.y + box.h > h - 2) continue;
-      const cost = placed.reduce((sum, p) => sum + areaOverlap(p, box), 0);
+      const cost = placed.reduce((sum, p) => sum + areaOverlap(p, padded), 0);
       if (!pick || cost < pick.cost) pick = { cost, x, y, box };
       if (cost === 0) break;
     }

@@ -149,10 +149,10 @@ function main(bundle) {
     for (const site of empireSites(empire, pack)) {
       if (site.owner === 1) {
         const n = Math.max(1, (empire()?.depots?.(site.id) || []).length);
-        badges.set(site.city, { label: n > 1 ? `ZAPS ×${n}` : "ZAPS DEPOT", color: "#E63225" });
+        badges.set(site.city, { label: n > 1 ? `ZAPS ×${n}` : "ZAPS", color: "#E63225" });
       }
       else if (site.owner > 1) badges.set(site.city, { label: site.factionName.toUpperCase(), color: site.color });
-      else if (site.role === "open") badges.set(site.city, { label: "OPEN CORRIDOR", color: "#C9A45C" });
+      else if (site.role === "open") badges.set(site.city, { label: "OPEN", color: "#C9A45C" });
     }
     state.cityBadges = badges;
   }
