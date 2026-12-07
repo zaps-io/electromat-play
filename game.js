@@ -683,6 +683,14 @@
       notify("Click an empty pad inside your station fence", "info", col, row);
       return false;
     }
+    if (kind === "dc") {
+      const city = cityOf({ col, row });
+      const n = city ? buildings.filter((x) => x.kind === "dc" && x.faction === FACTION.zaps && cityOf(x) === city).length : 0;
+      if (city && n >= siteSlots(city)) {
+        notify(`${city.name} is full (${n}/${siteSlots(city)} chargers): more would share the same drivers. Add a lounge (+1) or found a new station from the map.`, "info", col, row, "full");
+        return false;
+      }
+    }
     payCost(spec.cost);
     const b = makeBuilding(kind, col, row, FACTION.zaps, 0);
     buildings.push(b);
@@ -2682,7 +2690,11 @@
     ageBtn.disabled = !!gate;
     ageBtn.textContent = gate || (next ? `Research ${next.name.replace(" AGE", "")}` : "Final age");
     const hint = $("build-hint");
-    if (hint) hint.textContent = touchWords(buildHint());
+    if (hint) {
+      const go = !state.build && state.age >= 1 && !state.aging && !!goal().city;
+      hint.textContent = touchWords(buildHint()) + (go ? " ›" : "");
+      hint.classList.toggle("go", go);
+    }
     const meta = $("select-meta");
     if (meta) meta.textContent = touchWords(meta.textContent);
     const cancel = $("m-cancel");
@@ -2701,7 +2713,9 @@
       if (!spec) continue;
       const locked = spec.age != null && state.age < spec.age;
       const poor = !canAfford(spec.cost);
-      const full = spec.train && popUsed() >= popCap();
+      const yc = state.yardCity;
+      const full = (spec.train && popUsed() >= popCap()) || (btn.dataset.build === "dc" && yc && yc.owner === FACTION.zaps &&
+        buildings.filter((x) => x.kind === "dc" && x.faction === FACTION.zaps && cityOf(x) === yc).length >= siteSlots(yc));
       btn.disabled = false;
       btn.classList.toggle("locked", locked);
       btn.classList.toggle("poor", poor || full);
@@ -3170,6 +3184,15 @@
       focus(((e.clientX - rect.left) / rect.width) * COLS, ((e.clientY - rect.top) / rect.height) * ROWS, Math.max(camera.zoom, 0.7));
     });
     $("btn-map").addEventListener("click", (e) => { e.stopPropagation(); leaveYard(); });
+    // When the goal names a city, tapping the hint takes you there on the map.
+    $("build-hint")?.addEventListener("click", (e) => {
+      if (state.build || state.age < 1) return;
+      const g = goal();
+      if (!g.city) return;
+      e.stopPropagation();
+      leaveYard();
+      setTimeout(() => window.__MAP__?.selectSite?.(g.city), 60);
+    });
     $("btn-age").addEventListener("click", () => {
       if (ageGate()) return;
       const next = AGES[state.age + 1];
@@ -3472,7 +3495,8 @@
     const yards = zapsYards();
     const cost = hqCost();
     const price = `${money(cost.capital)} + ${cost.permits} permits`;
-    if (state.claim) {
+    // A rival claim leads only when the player can actually answer it; otherwise its sticky note stays and the plan goes on.
+    if (state.claim && canFound(state.claim.id).ok) {
       const c = cities.find((x) => x.id === state.claim.id);
       const left = Math.max(0, Math.ceil(state.claim.at - state.time));
       if (c) return { text: `${FACTION_NAME[state.claim.f]} filed permits in ${c.name}: found it in ${left}s (${price}) or it's theirs for good. Map → ${c.name}.`, city: c.id, urgent: true };
@@ -3485,6 +3509,7 @@
     const open = nearestOpen();
     const grow = open ? ` Found a station in ${open.name} (${price}) from the map.` : "";
     if (state.age === 1) {
+      if (!has("substation") && !has("bess") && !canAfford(BUILD.substation.cost)) return { text: "Next: power for the 5-9 pm peak. Click BESS ($40K, +2 MW) now; a power cabinet ($70K, +5 MW) comes next and is needed for Megawatt." };
       if (!has("substation")) return { text: "Next: click Power cabinet, then a pad. It feeds the row and is needed for Megawatt." };
       if (full) return { text: `${here.name} is full: ${dcsIn(here, FACTION.zaps)}/${siteSlots(here)} chargers share its drivers, so more add nothing.${grow}`, city: open?.id };
       if (!has("lounge")) return { text: "Next: click Lounge, then a pad. Drivers pay 1.5x while they wait, and it adds a charger slot." };
