@@ -3511,15 +3511,15 @@
     if (state.age === 1) {
       if (!has("substation") && !has("bess") && !canAfford(BUILD.substation.cost)) return { text: "Next: power for the 5-9 pm peak. Click BESS ($40K, +2 MW) now; a power cabinet ($70K, +5 MW) comes next and is needed for Megawatt." };
       if (!has("substation")) return { text: "Next: click Power cabinet, then a pad. It feeds the row and is needed for Megawatt." };
-      if (full) return { text: `${here.name} is full: ${dcsIn(here, FACTION.zaps)}/${siteSlots(here)} chargers share its drivers, so more add nothing.${grow}`, city: open?.id };
       if (!has("lounge")) return { text: "Next: click Lounge, then a pad. Drivers pay 1.5x while they wait, and it adds a charger slot." };
+      if (full && yards < 3) return { text: `${here.name} is full: ${dcsIn(here, FACTION.zaps)}/${siteSlots(here)} chargers share its drivers, so more add nothing.${grow}`, city: open?.id };
       if (yards < 3) return { text: `Megawatt needs 3 cities (${yards}/3).${grow}`, city: open?.id };
       const miss = shortfall(AGES[2].cost);
       if (miss.length) return { text: `Saving for Megawatt: ${miss.join(", ")} to go.` };
       return { text: "Click Research Megawatt to unlock MCS bays for trucks." };
     }
+    if (!has("mcs")) return { text: "Megawatt: click MCS Bay, then a pad. It serves trucks (1 MW each); passenger and robotaxi charging still pays the most." };
     if (full) return { text: `${here.name} is full (${dcsIn(here, FACTION.zaps)}/${siteSlots(here)} chargers).${grow || " Add MCS bays for trucks or a lounge."}`, city: open?.id };
-    if (!has("mcs")) return { text: "Megawatt: MCS bays serve trucks (1 MW each). Passenger and robotaxi charging still pays the most." };
     return { text: `Grow the network: ${yards} cities.${grow}`, city: open?.id };
   }
 
