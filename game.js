@@ -148,6 +148,7 @@
     yardCity: null,
     notes: [],
     pings: [],
+    fleetAt: null,
     nextUndercut: 300,
     nextMonth: 60,
     wasBrown: false,
@@ -218,7 +219,11 @@
     if (isPeak()) used *= 1.3;
     return Math.round(used * 10) / 10;
   }
-  function isBrownout() { return gridUsed() > gridCap() + 0.001; }
+  function isBrownout() {
+    // Give the player a short window after Research Fleet to buy a BESS before the first peak bites.
+    if (state.fleetAt != null && state.time < state.fleetAt + 90) return false;
+    return gridUsed() > gridCap() + 0.001;
+  }
 
   function projectCities() {
     // Original sixteen stay on the tiles the western board was built around.
@@ -412,7 +417,10 @@
       u += b.kind === "dc" ? 400 : b.kind === "mcs" ? 1600 : b.kind === "hq" ? 2000 : 700;
     }
     u += crewsOf(FACTION.zaps).length * 250;
-    return Math.round(u * (state.age === 0 ? 0.5 : 1));
+    let mul = state.age === 0 ? 0.5 : 1;
+    // After a fair window to found a second station, a single yard costs more to run.
+    if (state.age >= 1 && zapsYards() < 2 && state.fleetAt != null && state.time >= state.fleetAt + 600) mul *= 1.6;
+    return Math.round(u * mul);
   }
   function cityOf(ent) {
     const c = ent.col | 0;
@@ -924,7 +932,12 @@
     state.aging = null;
     landDirty = true;
     showBanner(AGES[state.age].name);
-    if (state.age === 1) spawnLate("rednode", "reno");
+    if (state.age === 1) {
+      state.fleetAt = state.time;
+      state.res.capital += 20000;
+      notify("Fleet commissioning: $20,000 toward a BESS or power cabinet.", "info", phx().col, phx().row, "fleet");
+      spawnLate("rednode", "reno");
+    }
     if (state.age === 2) spawnLate("ampfield", "albuquerque");
   }
   function spawnLate(name, prefer) {
@@ -968,8 +981,13 @@
     const home = cities.find((x) => x.owner === f);
     const open = cities.filter((x) => !x.owner && !x.lockedRival && !x.metro);
     if (open.length < 4) return; // always leave room to grow
-    open.sort((a, b) => Math.hypot(a.col - home.col, a.row - home.row) - Math.hypot(b.col - home.col, b.row - home.row));
-    const city = open[0];
+    // Overflow eastern depots were packed onto leftover board tiles near Phoenix, so raw
+    // col/row distance would file permits in "Philadelphia". Prefer the western corridor first.
+    const WEST = new Set(["sacramento","reno","slc","grandjunction","denver","la","vegas","stgeorge","flagstaff","phoenix","sandiego","tucson","santafe","albuquerque","elpaso","dallas","seattle","portland","sanfrancisco","bakersfield","fresno"]);
+    const pool = open.filter((x) => WEST.has(x.id));
+    const list = (pool.length ? pool : open).slice();
+    list.sort((a, b) => Math.hypot(a.col - home.col, a.row - home.row) - Math.hypot(b.col - home.col, b.row - home.row));
+    const city = list[0];
     state.claim = { id: city.id, f, at: state.time + 90 };
     notify(`${FACTION_NAME[f]} filed permits in ${city.name}. Found it within 90 s to keep it open for Zaps.`, "attack", city.col, city.row, "claim");
   }
@@ -1261,7 +1279,8 @@
       const home = cities.find((c) => c.owner === f);
       if (!home) continue;
       if (stepName === "expand") {
-        if (launchConvoy(f, home)) plan[f] += 1;
+        // Land rush is the one claim system from Fleet on. Skip the old convoy takeover.
+        plan[f] += 1;
         continue;
       }
       if (stepName === "protest") {
@@ -1496,6 +1515,9 @@
       dw = Math.max(TW * 0.5, (Math.max(wTiles, 0.2) + Math.max(hTiles, 0.2)) * (TW / 2));
       dh = dw * (img.naturalHeight / img.naturalWidth);
     }
+    const scale = opt.scale || 1;
+    dw *= scale;
+    dh *= scale;
     const p = iso(col + wTiles / 2, row + hTiles / 2);
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = "high";
@@ -1947,7 +1969,7 @@
   }
 
   function drawBuildingBody(g, b) {
-    if (drawSprite(g, spriteKey(b.kind), b.col, b.row, { w: b.w, h: b.h })) return;
+    if (drawSprite(g, spriteKey(b.kind), b.col, b.row, { w: b.w, h: b.h, scale: b.kind === "mcs" ? 0.82 : 1 })) return;
     dropShadow(g, b.col + b.w / 2, b.row + b.h / 2, 8 + b.w * 7, 4 + b.h * 2);
     if (b.kind === "hq") drawHQ(g, b);
     else if (b.kind === "dc") drawDC(g, b);
@@ -3499,6 +3521,15 @@
     return goal().text;
   }
 
+  function yardHasPad(kind, city) {
+    city = city || state.yardCity || phx();
+    const spec = BUILD[kind];
+    if (!city || !spec) return false;
+    for (let dr = -5; dr <= 5; dr++) for (let dc = -5; dc <= 5; dc++) {
+      if (fits(kind, city.col + dc, city.row + dr, FACTION.zaps)) return true;
+    }
+    return false;
+  }
   // The one thing that matters most right now, for the build hint and the advisors.
   function nearestOpen() {
     const home = state.yardCity || phx();
@@ -3523,6 +3554,7 @@
     const open = nearestOpen();
     const grow = open ? ` Found a station in ${open.name} (${price}) from the map.` : "";
     if (state.age === 1) {
+      if (!has("substation") && !yardHasPad("substation")) return { text: "This yard has no pad for a power cabinet. Click BESS ($40K, +2 MW) for the evening peak; a cabinet can go in at the next station." };
       if (!has("substation") && !has("bess") && !canAfford(BUILD.substation.cost)) return { text: "Next: power for the 5-9 pm peak. Click BESS ($40K, +2 MW) now; a power cabinet ($70K, +5 MW) comes next and is needed for Megawatt." };
       if (!has("substation")) return { text: "Next: click Power cabinet, then a pad. It feeds the row and is needed for Megawatt." };
       if (!has("lounge")) return { text: "Next: click Lounge, then a pad. Drivers pay 1.5x while they wait, and it adds a charger slot." };
@@ -3734,8 +3766,6 @@
     if (shot) applyShot(shot);
     else {
       refreshVision();
-      const vegas = cities.find((c) => c.id === "vegas");
-      if (vegas) launchConvoy(FACTION.voltspan, vegas);
     }
     buildCard();
     bind();
@@ -3816,7 +3846,7 @@
         // power at the back), then the nearest free spot that doesn't jam against another kit.
         const PREF = {
           dc: [[2, -3], [3, -3], [-3, 2], [-3, 3], [3, 2], [2, 3], [0, 3]], bess: [[0, -3], [-2, -3]],
-          lounge: [[0, -1]], warehouse: [[2, -1]], mcs: [[-3, 1]], market: [[0, 2]], substation: [[2, 1], [-2, 2]],
+          lounge: [[0, -1]], warehouse: [[2, -1]], mcs: [[3, -3], [-3, -3], [3, 3]], market: [[0, 2]], substation: [[2, 1], [-2, 2], [0, 3], [-3, 0]],
         };
         const crowd = (dc, dr) => buildings.filter((b) => Math.abs(b.col + b.w / 2 - (city.col + dc + 0.5)) < 1.6 && Math.abs(b.row + b.h / 2 - (city.row + dr + 0.5)) < 1.6).length;
         const offs = [];
