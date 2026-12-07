@@ -8,7 +8,7 @@
    "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
    "anchor": {
     "x": 200,
-    "y": 394
+    "y": 340
    },
    "bottom_y": 448
   },
@@ -29,7 +29,7 @@
    "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
    "anchor": {
     "x": 210,
-    "y": 364
+    "y": 315
    },
    "bottom_y": 414
   },
@@ -302,7 +302,7 @@
    "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
    "anchor": {
     "x": 180,
-    "y": 316
+    "y": 359
    },
    "bottom_y": 359,
    "game_scale": 2.0
@@ -314,7 +314,7 @@
    "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
    "anchor": {
     "x": 210,
-    "y": 328
+    "y": 269
    },
    "bottom_y": 373
   },
@@ -325,7 +325,7 @@
    "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
    "anchor": {
     "x": 210,
-    "y": 359
+    "y": 298
    },
    "bottom_y": 408
   },
@@ -336,7 +336,7 @@
    "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
    "anchor": {
     "x": 77,
-    "y": 334
+    "y": 380
    },
    "bottom_y": 380,
    "game_scale": 1.7
@@ -348,9 +348,10 @@
    "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
    "anchor": {
     "x": 170,
-    "y": 214
+    "y": 243
    },
-   "bottom_y": 243
+   "bottom_y": 243,
+   "game_scale": 1.35
   },
   "buildings/controls_cabinet": {
    "file": "buildings/controls_cabinet.webp",
@@ -359,9 +360,10 @@
    "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
    "anchor": {
     "x": 58,
-    "y": 176
+    "y": 200
    },
-   "bottom_y": 200
+   "bottom_y": 200,
+   "game_scale": 0.95
   },
   "buildings/dc_coupler": {
    "file": "buildings/dc_coupler.webp",
@@ -370,9 +372,10 @@
    "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
    "anchor": {
     "x": 160,
-    "y": 280
+    "y": 318
    },
-   "bottom_y": 318
+   "bottom_y": 318,
+   "game_scale": 1.45
   },
   "markers/marker_zaps": {
    "file": "markers/marker_zaps.webp",
