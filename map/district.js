@@ -606,7 +606,11 @@ function paintLandUse(ctx, view, plan, w, h) {
   const x1 = view.mercator ? fw + step : (view.maxx ?? 1);
   const y1 = view.mercator ? fh + step : (view.maxy ?? 1);
   const pats = {};
-  for (const [k, im] of Object.entries(tiles)) pats[k] = ctx.createPattern(im, "repeat");
+  for (const [k, im] of Object.entries(tiles)) {
+    pats[k] = ctx.createPattern(im, "repeat");
+    // r13: the denser tiles read at city scale when drawn at about half size.
+    try { pats[k].setTransform(new DOMMatrix().scale(0.5)); } catch { /* older canvas */ }
+  }
   for (let u = x0; u < x1; u += step) {
     for (let v = y0; v < y1; v += step) {
       const kind = landKind(plan, u + step / 2, v + step / 2, cx, cy, span);

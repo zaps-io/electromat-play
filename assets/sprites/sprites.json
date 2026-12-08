@@ -2,15 +2,15 @@
  "_doc": "Sprites keyed from OpenAI concept sheets. anchor = pixel (x,y) of base-diamond center within the PNG; place anchor on tile center. bottom_y = lowest opaque footprint row. Buildings/units are native 2x crops. Vehicles: base faces SW (front to lower-left); _b is the horizontal mirror (faces SE). game_scale = suggested multiplier so semi ~3x sedan length.",
  "sprites": {
   "buildings/site_hq": {
-   "file": "buildings/site_hq.webp",
+   "file": "buildings/site_hq_r13.webp",
    "w": 400,
-   "h": 448,
-   "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
+   "h": 251,
+   "source": "OpenAI image API, Zaps Empire r13 brand pass Dec 2026",
    "anchor": {
-    "x": 200,
-    "y": 340
+    "x": 199,
+    "y": 151
    },
-   "bottom_y": 448
+   "bottom_y": 251
   },
   "buildings/dc_canopy": {
    "file": "buildings/dc_canopy.png",
@@ -321,23 +321,23 @@
    "bottom_y": 373
   },
   "buildings/lounge_pavilion": {
-   "file": "buildings/lounge_pavilion.webp",
-   "w": 420,
-   "h": 408,
-   "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
+   "file": "buildings/lounge_pavilion_r13.webp",
+   "w": 400,
+   "h": 307,
+   "source": "OpenAI image API, Zaps Empire r13 brand pass Dec 2026",
    "anchor": {
-    "x": 210,
-    "y": 298
+    "x": 199,
+    "y": 207
    },
-   "bottom_y": 408
+   "bottom_y": 307
   },
   "buildings/dc_dispenser": {
-   "file": "buildings/dc_dispenser.webp",
-   "w": 155,
+   "file": "buildings/dc_dispenser_r13.webp",
+   "w": 145,
    "h": 380,
-   "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
+   "source": "OpenAI image API, Zaps Empire r13 brand pass Dec 2026",
    "anchor": {
-    "x": 77,
+    "x": 72,
     "y": 380
    },
    "bottom_y": 380,

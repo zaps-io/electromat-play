@@ -8,11 +8,11 @@
 export const artSlots = {
   // Reusable SimCity-style land-use tiles, painted under vector freeways / water / labels.
   landTile: {
-    residential: "assets/art/tiles/residential.webp",
-    commercial: "assets/art/tiles/commercial.webp",
-    industrial: "assets/art/tiles/industrial.webp",
-    desert: "assets/art/tiles/desert.webp",
-    park: "assets/art/tiles/park.webp",
+    residential: "assets/art/tiles/residential.webp?v=r13b",
+    commercial: "assets/art/tiles/commercial.webp?v=r13b",
+    industrial: "assets/art/tiles/industrial.webp?v=r13b",
+    desert: "assets/art/tiles/desert.webp?v=r13b",
+    park: "assets/art/tiles/park.webp?v=r13b",
   },
   // Optional painted cores (Phoenix / LA / NYC). Soft overlay on the tile mosaic.
   districtBase: {
