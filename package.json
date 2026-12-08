@@ -2,7 +2,9 @@
   "name": "electromat-play",
   "private": true,
   "scripts": {
-    "test:pointer": "playwright test tests/aoe-play.spec.mjs"
+    "test:pointer": "playwright test tests/aoe-play.spec.mjs",
+    "test:mobile": "playwright test tests/mobile.spec.mjs",
+    "test": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1"

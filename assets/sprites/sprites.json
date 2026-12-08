@@ -2,14 +2,15 @@
  "_doc": "Sprites keyed from OpenAI concept sheets. anchor = pixel (x,y) of base-diamond center within the PNG; place anchor on tile center. bottom_y = lowest opaque footprint row. Buildings/units are native 2x crops. Vehicles: base faces SW (front to lower-left); _b is the horizontal mirror (faces SE). game_scale = suggested multiplier so semi ~3x sedan length.",
  "sprites": {
   "buildings/site_hq": {
-   "file": "buildings/site_hq.png",
-   "w": 375,
-   "h": 395,
+   "file": "buildings/site_hq_r13.webp",
+   "w": 400,
+   "h": 251,
+   "source": "OpenAI image API, Zaps Empire r13 brand pass Dec 2026",
    "anchor": {
-    "x": 182,
-    "y": 302
+    "x": 199,
+    "y": 151
    },
-   "bottom_y": 391
+   "bottom_y": 251
   },
   "buildings/dc_canopy": {
    "file": "buildings/dc_canopy.png",
@@ -22,14 +23,15 @@
    "bottom_y": 262
   },
   "buildings/mcs_gantry": {
-   "file": "buildings/mcs_gantry.png",
-   "w": 402,
-   "h": 356,
+   "file": "buildings/mcs_gantry.webp",
+   "w": 420,
+   "h": 414,
+   "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
    "anchor": {
-    "x": 188,
-    "y": 267
+    "x": 210,
+    "y": 315
    },
-   "bottom_y": 352
+   "bottom_y": 414
   },
   "buildings/bess": {
    "file": "buildings/bess.png",
@@ -62,24 +64,26 @@
    "bottom_y": 242
   },
   "buildings/solar_carport": {
-   "file": "buildings/solar_carport.png",
-   "w": 392,
-   "h": 330,
+   "file": "buildings/solar_carport_r14.webp",
+   "w": 400,
+   "h": 290,
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026",
    "anchor": {
-    "x": 184,
-    "y": 238
+    "x": 200,
+    "y": 190
    },
-   "bottom_y": 326
+   "bottom_y": 290
   },
   "buildings/crew_depot": {
-   "file": "buildings/crew_depot.png",
+   "file": "buildings/crew_depot_r14.webp",
    "w": 400,
-   "h": 295,
+   "h": 255,
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026",
    "anchor": {
-    "x": 196,
-    "y": 184
+    "x": 200,
+    "y": 155
    },
-   "bottom_y": 291
+   "bottom_y": 255
   },
   "vehicles/ev_hatch": {
    "file": "vehicles/ev_hatch.png",
@@ -274,14 +278,14 @@
    "game_scale": 1.0
   },
   "units/crew_truck": {
-   "file": "units/crew_truck.png",
-   "w": 525,
-   "h": 336,
+   "file": "units/crew_truck_r14.webp",
+   "w": 400,
+   "h": 400,
    "anchor": {
-    "x": 244,
-    "y": 236
+    "x": 204,
+    "y": 249
    },
-   "bottom_y": 325
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026"
   },
   "units/scaffold": {
    "file": "units/scaffold.png",
@@ -292,6 +296,158 @@
     "y": 430
    },
    "bottom_y": 587
+  },
+  "buildings/power_cabinet": {
+   "file": "buildings/power_cabinet_r14.webp",
+   "w": 323,
+   "h": 359,
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026",
+   "anchor": {
+    "x": 161,
+    "y": 359
+   },
+   "bottom_y": 359,
+   "game_scale": 1.65
+  },
+  "buildings/bess_container": {
+   "file": "buildings/bess_container_r14.webp",
+   "w": 420,
+   "h": 337,
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026",
+   "anchor": {
+    "x": 210,
+    "y": 232
+   },
+   "bottom_y": 337
+  },
+  "buildings/lounge_pavilion": {
+   "file": "buildings/lounge_pavilion_r13.webp",
+   "w": 400,
+   "h": 307,
+   "source": "OpenAI image API, Zaps Empire r13 brand pass Dec 2026",
+   "anchor": {
+    "x": 199,
+    "y": 207
+   },
+   "bottom_y": 307
+  },
+  "buildings/dc_dispenser": {
+   "file": "buildings/dc_dispenser_r13.webp",
+   "w": 145,
+   "h": 380,
+   "source": "OpenAI image API, Zaps Empire r13 brand pass Dec 2026",
+   "anchor": {
+    "x": 72,
+    "y": 380
+   },
+   "bottom_y": 380,
+   "game_scale": 1.7
+  },
+  "buildings/rectifier_combiner": {
+   "file": "buildings/rectifier_combiner_r14.webp",
+   "w": 320,
+   "h": 243,
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026",
+   "anchor": {
+    "x": 160,
+    "y": 243
+   },
+   "bottom_y": 243,
+   "game_scale": 1.35
+  },
+  "buildings/controls_cabinet": {
+   "file": "buildings/controls_cabinet_r14.webp",
+   "w": 86,
+   "h": 200,
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026",
+   "anchor": {
+    "x": 43,
+    "y": 200
+   },
+   "bottom_y": 200,
+   "game_scale": 1.45
+  },
+  "buildings/dc_coupler": {
+   "file": "buildings/dc_coupler_r14.webp",
+   "w": 273,
+   "h": 318,
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026",
+   "anchor": {
+    "x": 136,
+    "y": 318
+   },
+   "bottom_y": 318,
+   "game_scale": 1.45
+  },
+  "markers/marker_zaps": {
+   "file": "markers/marker_zaps.webp",
+   "w": 160,
+   "h": 126,
+   "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
+   "anchor": {
+    "x": 80,
+    "y": 111
+   },
+   "bottom_y": 126
+  },
+  "markers/marker_rival": {
+   "file": "markers/marker_rival.webp",
+   "w": 160,
+   "h": 132,
+   "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
+   "anchor": {
+    "x": 80,
+    "y": 116
+   },
+   "bottom_y": 132
+  },
+  "props/tree": {
+   "file": "props/tree.webp",
+   "w": 260,
+   "h": 237,
+   "source": "OpenAI image API, Zaps Empire r13 art pass Dec 2026",
+   "anchor": {
+    "x": 129,
+    "y": 237
+   },
+   "bottom_y": 237,
+   "game_scale": 1.5
+  },
+  "props/planter": {
+   "file": "props/planter.webp",
+   "w": 300,
+   "h": 211,
+   "source": "OpenAI image API, Zaps Empire r13 art pass Dec 2026",
+   "anchor": {
+    "x": 149,
+    "y": 211
+   },
+   "bottom_y": 211,
+   "game_scale": 1.25
+  },
+  "props/pylon": {
+   "file": "props/pylon_r14.webp",
+   "w": 220,
+   "h": 493,
+   "source": "OpenAI image API pylon + exact canonical zaps-wordmark-only-red.svg fabricated as channel letters (r14)",
+   "anchor": {
+    "x": 109,
+    "y": 493
+   },
+   "bottom_y": 493,
+   "game_scale": 1.059
+  },
+  "props/lightpole": {
+   "file": "props/lightpole.webp",
+   "w": 120,
+   "h": 374,
+   "source": "OpenAI image API, Zaps Empire r13 art pass Dec 2026",
+   "anchor": {
+    "x": 60,
+    "y": 374
+   },
+   "bottom_y": 374,
+   "game_scale": 0.9
   }
  }
 }
