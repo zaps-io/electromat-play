@@ -1,5 +1,5 @@
 // Charging lenses painted from metro demand. Values are per hex, strongest near the city.
-import { forecast } from "./charge.js?v=r12";
+import { forecast } from "./charge.js?v=r13";
 
 function domainOf(values) {
   const vals = values.filter((v) => v != null && Number.isFinite(v)).sort((a, b) => a - b);

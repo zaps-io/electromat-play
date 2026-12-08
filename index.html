@@ -6,15 +6,15 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>ZAPS EMPIRE</title>
-    <link rel="icon" href="assets/brand/zaps-wordmark-only-red.svg?v=canon-1823" type="image/svg+xml" />
+    <link rel="icon" href="assets/brand/zaps-z-icon-red.jpeg" type="image/jpeg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Barlow+Condensed:wght@500;600;700&family=Share+Tech+Mono&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Share+Tech+Mono&family=Doto:wght@700;900&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="vendor/usaciv/css/map.css?v=usaciv-map" />
-    <link rel="stylesheet" href="styles.css?v=r12" />
+    <link rel="stylesheet" href="styles.css?v=r13" />
   </head>
   <body>
     <script>
@@ -113,7 +113,11 @@
       </aside>
     </div>
 
-    <div id="loading">Surveying the land…</div>
+    <div id="loading" role="status">
+      <img class="ld-mark" src="assets/brand/zaps-wordmark-only-cream.svg?v=canon-1823" alt="Zaps" />
+      <div class="ld-title">EMPIRE</div>
+      <div class="ld-board"><span class="ld-dots">SURVEYING THE LAND</span><i class="ld-bar"></i></div>
+    </div>
 
     <img class="wordmark" src="assets/brand/zaps-wordmark-only-cream.svg?v=canon-1823" alt="Zaps" />
 
@@ -192,8 +196,8 @@
       </nav>
     </div>
 
-    <script src="game.js?v=r12"></script>
-    <script type="module" src="map/boot.js?v=r12"></script>
-    <script src="tutorial.js?v=r12"></script>
+    <script src="game.js?v=r13"></script>
+    <script type="module" src="map/boot.js?v=r13"></script>
+    <script src="tutorial.js?v=r13"></script>
   </body>
 </html>

@@ -24,8 +24,8 @@ import { compact, popShort } from "../ext/cityView/fmt.js"; // format.js plus a 
 import { isCapital } from "../world.js";
 import { cityIsDot } from "./art/city.js";
 
-const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
-const SANS = "-apple-system, system-ui, sans-serif";
+const SERIF = '"Barlow Condensed", "Barlow", system-ui, sans-serif'; // Zaps brand: no classical serif
+const SANS = '"Share Tech Mono", ui-monospace, monospace'; // data reads as an instrument panel
 
 // Two layouts: the full plate, and a compact one for the national view where plates crowd each other.
 const LAYOUTS = {

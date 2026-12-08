@@ -13,15 +13,15 @@ import { createModel } from "../vendor/usaciv/js/ext/layers/model.js";
 import { makeLayers } from "../vendor/usaciv/js/ext/layers/layers.js";
 import { tips } from "../vendor/usaciv/js/ext/layers/tips.js";
 import { createEmpireLayer, empireSites } from "./sites.js";
-import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js?v=r12";
+import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js?v=r13";
 import { buildNetworkLenses } from "./network-lenses.js";
-import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r12";
-import { artImage, setArtSlot } from "./art-slots.js?v=r12";
+import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r13";
+import { artImage, setArtSlot } from "./art-slots.js?v=r13";
 
 const TOP = 40;
 const $ = (id) => document.getElementById(id);
 
-const DATA_V = "r12";
+const DATA_V = "r13";
 async function loadJSON(name) {
   const r = await fetch(`data/map/${name}.json?v=${DATA_V}`);
   if (!r.ok) throw new Error(`data/map/${name}.json HTTP ${r.status}`);
@@ -1335,7 +1335,8 @@ Promise.all([
 }).catch((err) => {
   if (loading) {
     loading.classList.add("error");
-    loading.textContent = "The map failed to load.";
+    const dots = loading.querySelector(".ld-dots");
+    if (dots) dots.textContent = "THE MAP FAILED TO LOAD"; else loading.textContent = "The map failed to load.";
   }
   console.error(err);
 });

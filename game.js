@@ -160,6 +160,7 @@
   };
   const selection = new Set();
 
+  const AMBER_DATA = "#E89A2E";
   function hash(c, r) {
     let n = Math.imul(c | 0, 374761393) + Math.imul(r | 0, 668265263);
     n = Math.imul(n ^ (n >>> 13), 1274126177);
@@ -2053,6 +2054,83 @@
     g.restore();
   }
 
+  // r13: soft ambient occlusion under each footprint (shadow falls lower-right, light from upper-left).
+  function drawFootAO(g, b) {
+    const pad = 0.12;
+    const pts = [iso(b.col - pad + 0.18, b.row - pad + 0.18), iso(b.col + b.w + pad + 0.3, b.row - pad + 0.18),
+      iso(b.col + b.w + pad + 0.3, b.row + b.h + pad + 0.3), iso(b.col - pad + 0.18, b.row + b.h + pad + 0.3)];
+    g.save();
+    g.fillStyle = "rgba(30,22,14,0.16)";
+    poly(g, pts); g.fill();
+    g.fillStyle = "rgba(30,22,14,0.12)";
+    const q = [iso(b.col + 0.05, b.row + 0.05), iso(b.col + b.w + 0.12, b.row + 0.05), iso(b.col + b.w + 0.12, b.row + b.h + 0.12), iso(b.col + 0.05, b.row + b.h + 0.12)];
+    poly(g, q); g.fill();
+    g.restore();
+  }
+  // r13: cyan = active charge (brand). A floor ring pulses under a charger while a car is on it; an idle
+  // charger keeps a faint steady edge trace. Hairlines and indicators, never a flood wash.
+  function drawChargeGlow(g, b, top) {
+    const busy = vehicles.some((v) => v.buildingId === b.id && v.phase === "charge");
+    const p = iso(b.col + b.w / 2, b.row + b.h / 2);
+    const t = (performance.now() / 1000) % 1.6 / 1.6;
+    g.save();
+    if (!top) {
+      g.strokeStyle = `rgba(0,212,245,${busy ? 0.55 * (1 - t) : 0.18})`;
+      g.lineWidth = busy ? 2 : 1;
+      const k = busy ? 0.7 + t * 0.6 : 0.85;
+      g.beginPath();
+      g.ellipse(p.x, p.y + 2, 20 * b.w * k, 10 * b.w * k, 0, 0, Math.PI * 2);
+      g.stroke();
+    } else if (busy) {
+      g.globalCompositeOperation = "lighter";
+      const a = 0.35 + 0.25 * Math.sin(performance.now() / 180);
+      g.fillStyle = `rgba(0,212,245,${a})`;
+      g.beginPath();
+      g.arc(p.x, p.y - 30 * (b.kind === "mcs" ? 1.6 : 1), 2.6, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  }
+  // r13: landscaping and site furniture so yards and towns feel lived-in. Deterministic per city.
+  const propCache = new Map();
+  function propsFor(city) {
+    const key = city.id + ":" + (city.owner || 0);
+    if (propCache.has(key)) return propCache.get(key);
+    const out = [];
+    const ci = cities.indexOf(city);
+    const free = (c, r) => inside(c, r) && biome[idx(c, r)] !== WATER && biome[idx(c, r)] !== MOUNTAIN && !road[idx(c, r)] && plotOf[idx(c, r)] < 0;
+    // desert trees scattered around every town
+    for (let k = 0; k < 14; k++) {
+      const a = hash(ci * 7 + k, 11) * Math.PI * 2;
+      const d = 5.6 + hash(ci * 3 + k, 29) * 4.5;
+      const c = Math.round(city.col + Math.cos(a) * d), r = Math.round(city.row + Math.sin(a) * d);
+      if (free(c, r)) out.push({ id: "props/tree", col: c + 0.5, row: r + 0.5, s: 0.8 + hash(c, r) * 0.4 });
+    }
+    if (city.owner === FACTION.zaps) {
+      const r0 = city.row - 4, r1 = city.row + 5, c0 = city.col - 4, c1 = city.col + 5;
+      for (const [c, r] of [[c0, r0], [c1, r0], [c1, r1], [c0, r1]]) out.push({ id: "props/lightpole", col: c, row: r, s: 1 });
+      for (let c = c0 + 1; c < c1; c += 3) if (free(c, r1)) out.push({ id: "props/planter", col: c + 0.5, row: r1 + 0.45, s: 0.9 });
+      for (let r = r0 + 1; r < r1; r += 3) if (free(c1, r)) out.push({ id: "props/tree", col: c1 + 0.45, row: r + 0.5, s: 1 });
+      // roadside pylon (unlettered identity face + amber board) at the road-facing corner
+      let best = null;
+      for (const [c, r] of [[c1, r1], [c0 - 1, r1], [c1, r0 - 1], [c0 - 1, r0 - 1]]) {
+        let n = 0; for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) if (inside(c + dc, r + dr) && road[idx(c + dc, r + dr)]) n++;
+        if (!best || n > best.n) best = { c, r, n };
+      }
+      if (best) out.push({ id: "props/pylon", col: best.c + 0.5, row: best.r + 0.5, s: 1 });
+    }
+    propCache.set(key, out);
+    return out;
+  }
+  function drawProp(g, pr) {
+    const p = iso(pr.col, pr.row);
+    const sx = camera.x + p.x * camera.zoom, sy = camera.y + p.y * camera.zoom;
+    if (sx < -120 || sy < -160 || sx > canvas.width + 120 || sy > canvas.height + 160) return;
+    g.fillStyle = "rgba(30,22,14,0.2)";
+    g.beginPath(); g.ellipse(p.x + 5, p.y + 1, 13 * pr.s, 5 * pr.s, 0, 0, Math.PI * 2); g.fill();
+    drawSprite(g, pr.id, pr.col, pr.row, { scale: pr.s });
+  }
+
   function drawBuilding(g, b) {
     if (!b.done) {
       const scaffolded = drawSprite(g, spriteKey("scaffold"), b.col, b.row, { w: b.w, h: b.h });
@@ -2064,7 +2142,12 @@
         g.restore();
       }
     } else if (b.popAt && performance.now() - b.popAt < 1200) drawPop(g, b);
-    else drawBuildingBody(g, b);
+    else {
+      drawFootAO(g, b);
+      if ((b.kind === "dc" || b.kind === "mcs") && !state.portrait) drawChargeGlow(g, b, false);
+      drawBuildingBody(g, b);
+      if ((b.kind === "dc" || b.kind === "mcs") && !state.portrait) drawChargeGlow(g, b, true);
+    }
     if (!b.done && !state.portrait) drawProgress(g, b);
     if (selection.has(b.id) && !state.portrait) {
       const p = iso(b.col + b.w / 2, b.row + b.h / 2);
@@ -2153,12 +2236,15 @@
     if (building && (v.phase === "cable" || v.phase === "charge" || v.phase === "pay")) {
       const stall = iso(building.col + building.w * 0.5, building.row + 0.3);
       const car = iso(v.col, v.row);
-      g.strokeStyle = "#F5C518";
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(stall.x, stall.y - 20);
-      g.quadraticCurveTo((stall.x + car.x) / 2, Math.min(stall.y, car.y) - 16, car.x, car.y - 8);
-      g.stroke();
+      g.lineCap = "round";
+      for (const [col, lw] of [["#1E1E24", 3], [v.phase === "charge" ? CYAN : "#B8BCC0", 1.2]]) {
+        g.strokeStyle = col;
+        g.lineWidth = lw;
+        g.beginPath();
+        g.moveTo(stall.x, stall.y - 20);
+        g.quadraticCurveTo((stall.x + car.x) / 2, Math.min(stall.y, car.y) - 16, car.x, car.y - 8);
+        g.stroke();
+      }
       if (v.phase === "charge") {
         const pulse = 0.45 + 0.55 * Math.abs(Math.sin(state.time * 10));
         g.fillStyle = `rgba(0,212,245,${pulse})`;
@@ -2174,7 +2260,7 @@
     }
     if ((v.phase === "pay" || v.holdPay) && !state.portrait) {
       const p = iso(v.col, v.row);
-      g.fillStyle = "#7CFF6B";
+      g.fillStyle = AMBER_DATA;
       g.font = "700 16px Share Tech Mono, monospace";
       g.textAlign = "center";
       g.fillText(`+$${v.fare || fareOf(v, building || { faction: FACTION.zaps, col: v.col, row: v.row })}`, p.x, p.y - 34);
@@ -2519,6 +2605,12 @@
     const drawables = [];
     for (const n of nodes) drawables.push({ z: depthY(n.col, n.row), draw: () => seen(n.col, n.row) && drawNode(ctx, n) });
     for (const b of buildings) drawables.push({ z: depthY(b.col + b.w / 2, b.row + b.h / 2), draw: () => tileSeen(b.col, b.row) && drawBuilding(ctx, b) });
+    if (art.ready && !state.shot) {
+      for (const city of cities) {
+        if (!tileSeen(city.col, city.row)) continue;
+        for (const pr of propsFor(city)) drawables.push({ z: depthY(pr.col, pr.row), draw: () => drawProp(ctx, pr) });
+      }
+    }
     const idleDrawn = new Map();
     for (const u of units) {
       if (u.kind === "crew" && !u.job) {

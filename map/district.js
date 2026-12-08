@@ -1,10 +1,10 @@
 // Stylized district map. Geometry is baked from OpenStreetMap and simplified.
 // Map data (c) OpenStreetMap contributors. No business names, no map tiles.
-import { forecast } from "./charge.js?v=r12";
-import { artImage } from "./art-slots.js?v=r12";
+import { forecast } from "./charge.js?v=r13";
+import { artImage } from "./art-slots.js?v=r13";
 
 // Cream veil strength per metro: busier textures get more, so labels stay readable.
-const VEIL = { "31080": 0.16, "35620": 0.12 };
+const VEIL = { "31080": 0.2, "35620": 0.16 };
 
 function hashStr(s) {
   let h = 2166136261;
@@ -332,7 +332,7 @@ function placeName(ctx, name, stat, cx, cy, radius, w, h, placed, opts = {}) {
   // Near first: every size (and dropping the stat line) is tried at the circle's edge before a label
   // moves out on a leader. Long leaders across a dense core read as the wrong district's name.
   for (const ring of rings) for (const [size, withStat] of tries) {
-    ctx.font = `600 ${size}px Palatino, Georgia, serif`;
+    ctx.font = `600 ${size}px "Barlow Condensed", sans-serif`;
     const nw = ctx.measureText(name).width;
     ctx.font = "12px \"Barlow Condensed\", sans-serif";
     const sw = withStat ? ctx.measureText(stat).width : 0;
@@ -357,7 +357,7 @@ function placeName(ctx, name, stat, cx, cy, radius, w, h, placed, opts = {}) {
   // Don't pin a name on a neighbour just to place it — skip low-priority labels that still collide.
   if (best && best.score < (opts.modest ? 16 : 28)) return commit(ctx, name, stat, best.withStat, best.size, best.box, cx, cy, radius, placed);
   if (opts.modest) return false;
-  ctx.font = "600 11px Palatino, Georgia, serif";
+  ctx.font = "600 11px \"Barlow Condensed\", sans-serif";
   ink(ctx, name, cx - ctx.measureText(name).width / 2, cy + 3);
 }
 
@@ -379,7 +379,7 @@ function commit(ctx, name, stat, withStat, size, box, cx, cy, radius, placed) {
     ctx.arc(cx, cy, 2.6, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.font = `600 ${size}px Palatino, Georgia, serif`;
+  ctx.font = `600 ${size}px "Barlow Condensed", sans-serif`;
   ink(ctx, name, x, y + size);
   if (withStat) {
     ctx.font = "12px \"Barlow Condensed\", sans-serif";
@@ -618,20 +618,20 @@ function paintLandUse(ctx, view, plan, w, h) {
       const rh = Math.abs(b[1] - a[1]) + 1;
       if (x + rw < 0 || y + rh < 0 || x > w || y > h) continue;
       const seed = hashStr(plan.cityId || "") + ((u / step) | 0) * 31 + ((v / step) | 0);
-      const off = (unit(seed) * 240) | 0;
+      // r13: one continuous pattern per land use so neighbouring cells of the same kind join seamlessly
+      // (the old per-cell offset made a quilt once the tiles gained real detail).
+      const off = 0; void seed;
       ctx.save();
       ctx.beginPath();
       ctx.rect(x, y, rw, rh);
       ctx.clip();
       ctx.translate(off, off);
-      ctx.filter = "saturate(1.55) contrast(1.08)";
       ctx.fillStyle = pats[kind] || pats.residential;
       ctx.fillRect(x - off - 1, y - off - 1, rw + 2, rh + 2);
-      ctx.filter = "none";
       ctx.restore();
     }
   }
-  ctx.fillStyle = `rgba(245,240,232,${VEIL[plan.cityId] ?? 0.04})`;
+  ctx.fillStyle = `rgba(245,240,232,${VEIL[plan.cityId] ?? 0.1})`;
   ctx.fillRect(0, 0, w, h);
   return true;
 }

@@ -400,6 +400,54 @@
     "y": 116
    },
    "bottom_y": 132
+  },
+  "props/tree": {
+   "file": "props/tree.webp",
+   "w": 260,
+   "h": 237,
+   "source": "OpenAI image API, Zaps Empire r13 art pass Dec 2026",
+   "anchor": {
+    "x": 129,
+    "y": 237
+   },
+   "bottom_y": 237,
+   "game_scale": 1.5
+  },
+  "props/planter": {
+   "file": "props/planter.webp",
+   "w": 300,
+   "h": 211,
+   "source": "OpenAI image API, Zaps Empire r13 art pass Dec 2026",
+   "anchor": {
+    "x": 149,
+    "y": 211
+   },
+   "bottom_y": 211,
+   "game_scale": 1.25
+  },
+  "props/pylon": {
+   "file": "props/pylon.webp",
+   "w": 150,
+   "h": 347,
+   "source": "OpenAI image API, Zaps Empire r13 art pass Dec 2026",
+   "anchor": {
+    "x": 74,
+    "y": 347
+   },
+   "bottom_y": 347,
+   "game_scale": 1.15
+  },
+  "props/lightpole": {
+   "file": "props/lightpole.webp",
+   "w": 120,
+   "h": 374,
+   "source": "OpenAI image API, Zaps Empire r13 art pass Dec 2026",
+   "anchor": {
+    "x": 60,
+    "y": 374
+   },
+   "bottom_y": 374,
+   "game_scale": 0.9
   }
  }
 }
