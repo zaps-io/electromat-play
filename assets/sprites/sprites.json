@@ -64,26 +64,26 @@
    "bottom_y": 242
   },
   "buildings/solar_carport": {
-   "file": "buildings/solar_carport.webp",
+   "file": "buildings/solar_carport_r14.webp",
    "w": 400,
-   "h": 248,
-   "source": "OpenAI image API, Zaps Empire r12 art pass Dec 2026",
+   "h": 290,
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026",
    "anchor": {
     "x": 200,
-    "y": 184
+    "y": 190
    },
-   "bottom_y": 248
+   "bottom_y": 290
   },
   "buildings/crew_depot": {
-   "file": "buildings/crew_depot.webp",
+   "file": "buildings/crew_depot_r14.webp",
    "w": 400,
-   "h": 258,
-   "source": "OpenAI image API, Zaps Empire r12 art pass Dec 2026",
+   "h": 255,
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026",
    "anchor": {
     "x": 200,
-    "y": 191
+    "y": 155
    },
-   "bottom_y": 258
+   "bottom_y": 255
   },
   "vehicles/ev_hatch": {
    "file": "vehicles/ev_hatch.png",
@@ -278,14 +278,14 @@
    "game_scale": 1.0
   },
   "units/crew_truck": {
-   "file": "units/crew_truck.png",
-   "w": 525,
-   "h": 336,
+   "file": "units/crew_truck_r14.webp",
+   "w": 400,
+   "h": 400,
    "anchor": {
-    "x": 244,
-    "y": 236
+    "x": 204,
+    "y": 249
    },
-   "bottom_y": 325
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026"
   },
   "units/scaffold": {
    "file": "units/scaffold.png",
@@ -298,27 +298,27 @@
    "bottom_y": 587
   },
   "buildings/power_cabinet": {
-   "file": "buildings/power_cabinet.webp",
-   "w": 360,
+   "file": "buildings/power_cabinet_r14.webp",
+   "w": 323,
    "h": 359,
-   "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026",
    "anchor": {
-    "x": 180,
+    "x": 161,
     "y": 359
    },
    "bottom_y": 359,
    "game_scale": 1.65
   },
   "buildings/bess_container": {
-   "file": "buildings/bess_container.webp",
+   "file": "buildings/bess_container_r14.webp",
    "w": 420,
-   "h": 373,
-   "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
+   "h": 337,
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026",
    "anchor": {
     "x": 210,
-    "y": 269
+    "y": 232
    },
-   "bottom_y": 373
+   "bottom_y": 337
   },
   "buildings/lounge_pavilion": {
    "file": "buildings/lounge_pavilion_r13.webp",
@@ -344,36 +344,36 @@
    "game_scale": 1.7
   },
   "buildings/rectifier_combiner": {
-   "file": "buildings/rectifier_combiner.webp",
-   "w": 340,
+   "file": "buildings/rectifier_combiner_r14.webp",
+   "w": 320,
    "h": 243,
-   "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026",
    "anchor": {
-    "x": 170,
+    "x": 160,
     "y": 243
    },
    "bottom_y": 243,
    "game_scale": 1.35
   },
   "buildings/controls_cabinet": {
-   "file": "buildings/controls_cabinet.webp",
-   "w": 118,
+   "file": "buildings/controls_cabinet_r14.webp",
+   "w": 86,
    "h": 200,
-   "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026",
    "anchor": {
-    "x": 58,
+    "x": 43,
     "y": 200
    },
    "bottom_y": 200,
    "game_scale": 1.45
   },
   "buildings/dc_coupler": {
-   "file": "buildings/dc_coupler.webp",
-   "w": 320,
+   "file": "buildings/dc_coupler_r14.webp",
+   "w": 273,
    "h": 318,
-   "source": "OpenAI image API, Zaps Empire r11 art pass Dec 2026",
+   "source": "OpenAI image API, Zaps Empire r14 brand redraw Dec 2026",
    "anchor": {
-    "x": 160,
+    "x": 136,
     "y": 318
    },
    "bottom_y": 318,
