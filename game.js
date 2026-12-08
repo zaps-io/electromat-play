@@ -2074,6 +2074,18 @@
     const p = iso(b.col + b.w / 2, b.row + b.h / 2);
     const t = (performance.now() / 1000) % 1.6 / 1.6;
     g.save();
+    if (!top && b.kind === "dc") {
+      // painted gate bay in front of each dispenser: cream stall lines and a numbered-bay tick, airport-apron style
+      const L = (c0, r0, c1, r1) => { const u = iso(c0, r0), v = iso(c1, r1); g.moveTo(u.x, u.y); g.lineTo(v.x, v.y); };
+      g.strokeStyle = "rgba(245,240,232,0.55)";
+      g.lineWidth = 1.2;
+      g.beginPath();
+      L(b.col + 0.02, b.row + 1, b.col + 0.02, b.row + 1.9);
+      L(b.col + 0.98, b.row + 1, b.col + 0.98, b.row + 1.9);
+      g.stroke();
+      g.strokeStyle = "rgba(232,154,46,0.6)";
+      g.beginPath(); L(b.col + 0.35, b.row + 1.82, b.col + 0.65, b.row + 1.82); g.stroke();
+    }
     if (!top) {
       g.strokeStyle = `rgba(0,212,245,${busy ? 0.55 * (1 - t) : 0.18})`;
       g.lineWidth = busy ? 2 : 1;

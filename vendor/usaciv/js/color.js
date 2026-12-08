@@ -27,8 +27,10 @@ export function rampColor(stops, t) {
 
 // Civ-style "player colours" for states; neighbouring states get different ones.
 export const STATE_PALETTE = [
-  "#d8483f", "#3b7dd8", "#e2b23a", "#3aa865", "#9a58d0", "#e57c32",
-  "#2fb3b0", "#d9549b", "#8cb83a", "#5b6fd8", "#b8653a", "#56c1e6",
+  // r13 Zaps foundation: muted material tones (aluminum, limestone, cognac, sage, slate). Signal red stays
+  // reserved for Zaps identity and cyan for active systems, so no state wears them.
+  "#8a9096", "#b07a3e", "#6f7f5a", "#5e6a7a", "#a85a3c", "#c2a06a",
+  "#4f7f86", "#8b4513", "#8fa58a", "#7a6878", "#b9a888", "#3e4a5c",
 ].map(parseHex);
 
 // Relative luminance (0..1) of an [r, g, b] colour, for picking readable text on top of it.

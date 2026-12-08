@@ -33,7 +33,7 @@ export function prepareWorld(world, cities, extras = {}) {
     const north = (e(grid.neighbour(i, 4), z) + e(grid.neighbour(i, 5), z)) / 2;
     const south = (e(grid.neighbour(i, 1), z) + e(grid.neighbour(i, 2), z)) / 2;
     const illum = dzx / (2 * grid.W) + (south - north) / (3 * grid.R);
-    shadeK[i] = Math.max(-0.32, Math.min(0.32, illum * 0.03));
+    shadeK[i] = Math.max(-0.42, Math.min(0.42, illum * 0.052)); // r13: stronger relief so the country reads as terrain, not flat paint
   }
 
   // State colours: greedy graph colouring so neighbours differ.
