@@ -493,8 +493,8 @@ function drawFields(ctx, cells, w, s, dpr, lod, Rpx) {
 
 // Crop colours (corn, soy, wheat, stubble, ploughed earth, hay) and their weights.
 const CROPS = [
-  ["#7f9f3c", 3], ["#94b04a", 2.5], ["#6c8c36", 2], ["#d8b84f", 2.5], ["#e2c86c", 1.5], ["#c9a446", 1.2],
-  ["#d9cc98", 1], ["#a97f50", 1], ["#8d6a45", 0.8], ["#b4bf62", 1.2],
+  ["#9b9863", 3], ["#a3a076", 2.5], ["#8d8c5b", 2], ["#bdab83", 2.5], ["#cabb99", 1.5], ["#b29f7a", 1.2],
+  ["#cfc6b3", 1], ["#a08f78", 1], ["#8f7d67", 0.8], ["#b1ac8a", 1.2],
 ].map(([c, wgt]) => [C(c), wgt]);
 const CROP_W = CROPS.map((c) => c[1]);
 
@@ -502,7 +502,7 @@ const CROP_W = CROPS.map((c) => c[1]);
 function paintFieldTile(g, dpx) {
   const r = rng(4021);
   const T = FIELD_T, px = 1 / dpx;
-  g.fillStyle = "#a18f5d"; // lanes and field margins
+  g.fillStyle = "#9d9380"; // lanes and field margins
   g.fillRect(0, 0, T, T);
   const lane = Math.max(0.35, px * 0.9);
   const furrows = dpx >= 1.6;
@@ -585,7 +585,7 @@ function treeLine(g, pts, cr, px, r) {
     g.stroke();
   };
   stroke(cr * 0.9, cr * 0.6, "rgba(20,30,10,.25)", cr * 2.4);
-  stroke(0, -cr * 0.5, "#2b4520", cr * 1.9);
+  stroke(0, -cr * 0.5, "#54583e", cr * 1.9);
   // Overlapping crowns (spacing < radius) so the line reads as one soft mass with a bumpy top.
   const crowns = [];
   let acc = 0;
@@ -600,14 +600,14 @@ function treeLine(g, pts, cr, px, r) {
   }
   crowns.sort((p, q) => p[1] - q[1]);
   for (const [x, y, rr] of crowns) {
-    g.fillStyle = "#3a5e27";
+    g.fillStyle = "#666b47";
     g.beginPath();
     g.arc(x, y - rr * 0.7, rr, 0, TAU);
     g.fill();
   }
   if (cr / px < 1.5) return;
   for (const [x, y, rr] of crowns) {
-    g.fillStyle = "#6a9440";
+    g.fillStyle = "#919364";
     g.beginPath();
     g.arc(x - rr * 0.28, y - rr * 1.0, rr * 0.6, 0, TAU);
     g.fill();
@@ -1093,24 +1093,24 @@ function blobPath(g, x, y, rx, ry, r, n = 9, wob = 0.3) {
 // --- trees -------------------------------------------------------------------------------------------------------
 
 const DECID = [
-  { deep: "#203a17", dark: "#2f5220", mid: "#4f7d2e", light: "#80ab49", hi: "#bcd77d" },
-  { deep: "#2a3f16", dark: "#3e5c22", mid: "#678c34", light: "#9bbd55", hi: "#d2e391" },
-  { deep: "#1b3416", dark: "#2a4a1f", mid: "#3f6b2c", light: "#6b9a43", hi: "#a6c873" },
-  { deep: "#3a3412", dark: "#5c5420", mid: "#8c8132", light: "#bfa54a", hi: "#e7cf82" },
-  { deep: "#3c2410", dark: "#6a3c1a", mid: "#a35c2a", light: "#cf8a3e", hi: "#efc27a" },
+  { deep: "#4b5035", dark: "#5d6240", mid: "#7d8152", light: "#a0a173", hi: "#c7c5a1" },
+  { deep: "#525434", dark: "#676943", mid: "#8c8c5a", light: "#adac81", hi: "#d4d0b1" },
+  { deep: "#464b33", dark: "#575c3e", mid: "#6f744e", light: "#949868", hi: "#bbbb97" },
+  { deep: "#504730", dark: "#695e41", mid: "#8c7f58", light: "#ac9d7a", hi: "#d3c5a8" },
+  { deep: "#52412e", dark: "#72593f", mid: "#9b7957", light: "#b49976", hi: "#d6c3a5" },
 ];
 const CONIF = [
-  { deep: "#0d2318", dark: "#163423", mid: "#25523a", light: "#3e7650", hi: "#6e9e6e" },
-  { deep: "#10281a", dark: "#1b3a26", mid: "#2f5f3a", light: "#4d8455", hi: "#82b078" },
-  { deep: "#0c2420", dark: "#132e28", mid: "#1f4a3f", light: "#356c5a", hi: "#629682" },
+  { deep: "#333f28", dark: "#3f4b33", mid: "#526244", light: "#6f7e5d", hi: "#999f8a" },
+  { deep: "#37432c", dark: "#455038", mid: "#606c4e", light: "#7f8a6b", hi: "#a8ad95" },
+  { deep: "#2e4027", dark: "#37472f", mid: "#485c3e", light: "#617655", hi: "#899780" },
 ];
 
 /** Deciduous tree with its base at (x, y) and height h: trunk, a canopy of shaded lobes, highlight dabs. */
 function decidTree(g, x, y, h, pal, px, shadow = true) {
   if (shadow) softShadow(g, x + h * 0.24, y - h * 0.01, h * 0.42, h * 0.13, 0.34);
-  g.fillStyle = "#4a3622";
+  g.fillStyle = "#5c5040";
   g.fillRect(x - h * 0.035, y - h * 0.42, h * 0.07, h * 0.42);
-  g.fillStyle = "#2a1e12";
+  g.fillStyle = "#443a2e";
   g.fillRect(x + h * 0.005, y - h * 0.42, h * 0.03, h * 0.42);
   const r = h * 0.3, cx = x, cy = y - h * 0.64;
   const lobes = [[-0.5, 0.18, 0.72], [0.52, 0.22, 0.7], [0.02, -0.42, 0.78], [-0.22, 0.4, 0.66], [0.28, 0.42, 0.64], [0, 0.02, 0.9]];
@@ -1164,7 +1164,7 @@ function decidTree(g, x, y, h, pal, px, shadow = true) {
 /** Conifer with its base at (x, y) and height h: stacked two-tone tiers, optional snow on the tier tops. */
 function conifTree(g, x, y, h, pal, px, shadow = true, snow = false) {
   if (shadow) softShadow(g, x + h * 0.26, y, h * 0.34, h * 0.1, 0.34);
-  g.fillStyle = "#3a2a1a";
+  g.fillStyle = "#504537";
   g.fillRect(x - h * 0.025, y - h * 0.16, h * 0.05, h * 0.16);
   const tiers = 3;
   for (let t = 0; t < tiers; t++) {
@@ -1251,13 +1251,13 @@ function paintTree(g, upx, v, kind) {
 // Rock palettes. arid = Great Basin fault-block ranges (grey-brown, sage on the lower slopes, no snow);
 // desert = the red rock of the Colorado Plateau (faint bedding only, so nothing reads as a striped pyramid).
 const MTN = {
-  rock: { lit: "#b9a990", lit2: "#8d7d68", sh: "#5f5246", sh2: "#43392f", line: "#2a2119", snow: 0, h: 0.95 },
-  rocksnow: { lit: "#aea89f", lit2: "#837c72", sh: "#5b5752", sh2: "#3d3a37", line: "#24211e", snow: 0.42, h: 1.02 },
-  peak: { lit: "#b3aea7", lit2: "#8a847c", sh: "#5c5956", sh2: "#3e3c3a", line: "#211f1d", snow: 0.6, h: 1.24 },
-  arid: { lit: "#c3b296", lit2: "#9a876b", sh: "#6b6052", sh2: "#4a4239", line: "#2b241c", snow: 0, h: 0.84, sage: true },
-  desert: { lit: "#cf9a6c", lit2: "#a8754e", sh: "#7b4c34", sh2: "#583626", line: "#361f13", snow: 0, h: 0.82, strata: true, sage: true },
-  green: { lit: "#a59b85", lit2: "#6c7a4a", sh: "#4f5442", sh2: "#2e3a25", line: "#1d2317", snow: 0, h: 0.9, trees: true },
-  greensnow: { lit: "#aaa49a", lit2: "#6f7b52", sh: "#55574d", sh2: "#30392a", line: "#1f2219", snow: 0.36, h: 1.02, trees: true },
+  rock: { lit: "#b8b1a7", lit2: "#938c82", sh: "#6f6860", sh2: "#58514a", line: "#433d35", snow: 0, h: 0.95 },
+  rocksnow: { lit: "#b4b2ae", lit2: "#8e8b87", sh: "#6d6b68", sh2: "#545250", line: "#3e3c39", snow: 0.42, h: 1.02 },
+  peak: { lit: "#b9b7b4", lit2: "#95928f", sh: "#6f6d6b", sh2: "#555452", line: "#3c3a38", snow: 0.6, h: 1.24 },
+  arid: { lit: "#c0b9ad", lit2: "#9b9388", sh: "#79736b", sh2: "#5e5953", line: "#443f38", snow: 0, h: 0.84, sage: true },
+  desert: { lit: "#beab94", lit2: "#9f8c76", sh: "#816a57", sh2: "#665546", line: "#4d3e30", snow: 0, h: 0.82, strata: true, sage: true },
+  green: { lit: "#a8a49b", lit2: "#838167", sh: "#66655b", sh2: "#4f5041", line: "#3d3e33", snow: 0, h: 0.9, trees: true },
+  greensnow: { lit: "#b1aeaa", lit2: "#84836d", sh: "#6a6964", sh2: "#4e5045", line: "#3d3c34", snow: 0.36, h: 1.02, trees: true },
 };
 const HAZE = [150, 170, 190];
 
@@ -1292,7 +1292,7 @@ function paintMountain(g, upx, v, style) {
       g.beginPath();
       g.arc(x + br * 0.4, y + br * 0.3, br, 0, TAU);
       g.fill();
-      g.fillStyle = k % 3 ? "#7d8656" : "#5f6b45";
+      g.fillStyle = k % 3 ? "#8d8a72" : "#777661";
       g.beginPath();
       g.arc(x, y, br, 0, TAU);
       g.fill();
@@ -1395,7 +1395,7 @@ function drawPeak(g, p, S, r, px) {
     }
     cap.lineTo(sx - p.wl - 0.2, y0);
     cap.closePath();
-    for (const [face, color] of [[lit, "#f6f9fc"], [shd, "#aebfd4"]]) {
+    for (const [face, color] of [[lit, "#f8fbf9"], [shd, "#c0d0c2"]]) {
       g.save();
       poly(g, face);
       g.clip();
@@ -1434,7 +1434,7 @@ function paintMesa(g, upx, v, kind) {
 }
 
 // Bedding of the cliff, top to bottom: a cream caprock, then rust and ochre sandstone.
-const STRATA = [["#efd3a2", "#a88a62"], ["#c8693c", "#7c3820"], ["#d8975a", "#8a5530"], ["#b9583a", "#6e301c"]];
+const STRATA = [["#dfd3bf", "#a29685"], ["#af8f73", "#7f5f47"], ["#c0a78b", "#8b7156"], ["#a7856c", "#755741"]];
 
 /**
  * A mesa or butte standing on its base line (0 = ground): a sheer banded cliff on top of a broad sloping talus
@@ -1456,8 +1456,8 @@ function paintTable(g, { x, tw, h, y: by }, r, px, upx) {
   talus.bezierCurveTo(x + tw + out * 0.7, by - 0.004, x + tw + out * 0.3, cliffB + (by - cliffB) * 0.55, x + tw + 0.01, cliffB - 0.008);
   talus.closePath();
   let gr = g.createLinearGradient(0, cliffB, 0, by);
-  gr.addColorStop(0, "#a85f3a");
-  gr.addColorStop(0.6, "#c48a5c");
+  gr.addColorStop(0, "#9f8065");
+  gr.addColorStop(0.6, "#b39e87");
   gr.addColorStop(1, "rgba(206,160,112,.0)");
   g.fillStyle = gr;
   g.fill(talus);
@@ -1484,7 +1484,7 @@ function paintTable(g, { x, tw, h, y: by }, r, px, upx) {
       g.beginPath();
       g.arc(bx + br * 0.4, byy + br * 0.3, br, 0, TAU);
       g.fill();
-      g.fillStyle = "#d9aa7c";
+      g.fillStyle = "#c8b6a1";
       g.beginPath();
       g.arc(bx, byy, br, 0, TAU);
       g.fill();
@@ -1557,8 +1557,8 @@ function paintTable(g, { x, tw, h, y: by }, r, px, upx) {
   const capTop = [[xl + lean, top], [xl + lean + d * 0.6, top - d * 0.8], [x - tw * 0.1, top - d + (r() - 0.5) * 0.01], [xr - lean - d * 0.4, top - d * 0.75], [xr - lean, top], ...lip.slice().reverse()];
   poly(g, capTop);
   gr = g.createLinearGradient(xl, top - d, xr, top);
-  gr.addColorStop(0, "#f3d2a0");
-  gr.addColorStop(1, "#d2a06c");
+  gr.addColorStop(0, "#e1d3be");
+  gr.addColorStop(1, "#c0ad95");
   g.fillStyle = gr;
   g.fill();
   g.strokeStyle = "rgba(52,22,9,.7)";
@@ -1570,7 +1570,7 @@ function paintTable(g, { x, tw, h, y: by }, r, px, upx) {
   g.lineWidth = Math.max(px * 1.1, 0.007);
   g.stroke();
   if (upx * tw > 16) {
-    g.fillStyle = "#6f7a4c";
+    g.fillStyle = "#838169";
     for (let k = 0, n = Math.round(tw * 12); k < n; k++) {
       g.beginPath();
       g.arc(x - tw * 0.75 + r() * tw * 1.5, top - d * (0.25 + r() * 0.55), Math.max(px * 1.1, 0.009), 0, TAU);
@@ -1658,7 +1658,7 @@ function paintMound(g, { x, y, w, h }, T, r, px, upx) {
         g.beginPath();
         g.arc(gx + br * 0.5, gy + br * 0.35, br, 0, TAU);
         g.fill();
-        g.fillStyle = k % 3 ? "#7a8352" : "#5d6942";
+        g.fillStyle = k % 3 ? "#8a876f" : "#75745e";
         g.beginPath();
         g.arc(gx, gy, br, 0, TAU);
         g.fill();
@@ -1846,12 +1846,12 @@ function paintTuft(g, upx, v, kind) {
     g.quadraticCurveTo(bx + lean * 0.25, -hh * 0.6, bx + lean, -hh);
     g.quadraticCurveTo(bx + lean * 0.25 + wd * 0.6, -hh * 0.55, bx + wd, 0);
     g.closePath();
-    g.fillStyle = k < n * 0.4 ? "#3f5a22" : k < n * 0.75 ? "#6f9238" : "#a8c660";
+    g.fillStyle = k < n * 0.4 ? "#666843" : k < n * 0.75 ? "#91915e" : "#b6b38a";
     g.fill();
     tips.push([bx + lean, -hh]);
   }
   if (kind === "flowers") {
-    const cols = ["#f4dc5c", "#fbf6ea", "#c79ade", "#f0a04a"];
+    const cols = ["#d3c192", "#f8f5f0", "#d2b6c0", "#ccad86"];
     for (let k = 0; k < 4; k++) {
       const [tx, ty] = tips[n - 1 - k];
       g.fillStyle = cols[(v + k) % cols.length];
@@ -1877,9 +1877,9 @@ function paintSage(g, upx, v) {
     g.fillStyle = "rgba(48,52,28,.75)";
     g.fill();
     const gr = g.createRadialGradient(bx - br * 0.4, cy - br * 0.45, br * 0.05, bx, cy, br);
-    gr.addColorStop(0, "#d2d6a4");
-    gr.addColorStop(0.45, "#97a06d");
-    gr.addColorStop(1, "#5c6743");
+    gr.addColorStop(0, "#cfccba");
+    gr.addColorStop(0.45, "#a09d8a");
+    gr.addColorStop(1, "#74735f");
     g.fillStyle = gr;
     g.beginPath();
     g.arc(bx, cy, br, 0, TAU);
@@ -1906,11 +1906,11 @@ function paintCactus(g, upx, v) {
       g.stroke();
     }
   };
-  strokeAll(W + px * 2.2, "#1f3518");
+  strokeAll(W + px * 2.2, "#484c35");
   const gr = g.createLinearGradient(-0.08, 0, 0.09, 0);
-  gr.addColorStop(0, "#9cc777");
-  gr.addColorStop(0.5, "#5f8f46");
-  gr.addColorStop(1, "#365a2b");
+  gr.addColorStop(0, "#b9bb9a");
+  gr.addColorStop(0.5, "#8c9168");
+  gr.addColorStop(1, "#63684a");
   strokeAll(W, gr);
   g.save();
   g.translate(-W * 0.22, 0);
@@ -1937,12 +1937,12 @@ function paintRocks(g, upx, v) {
     g.strokeStyle = "rgba(35,28,22,.8)";
     g.lineWidth = px * 2;
     g.stroke();
-    g.fillStyle = "#71675a";
+    g.fillStyle = "#7e7971";
     g.fill();
     g.save();
     g.clip();
     poly(g, [[bx - br * 1.2, by - br * 1.3], [bx + br * 0.25, by - br * 1.3], [bx - br * 0.1, by - br * 0.3], [bx - br * 1.2, by - br * 0.1]]);
-    g.fillStyle = "#b9ad99";
+    g.fillStyle = "#bab5ad";
     g.fill();
     g.restore();
   }
@@ -1959,8 +1959,8 @@ function paintDune(g, upx, v) {
   body.quadraticCurveTo(cx + w * 0.5, -h * 0.6, w, 0.03);
   body.quadraticCurveTo(0, 0.07, -w, 0.02);
   let gr = g.createLinearGradient(-w, -h, w * 0.3, 0.05);
-  gr.addColorStop(0, "#f2e1b0");
-  gr.addColorStop(1, "#d3b37a");
+  gr.addColorStop(0, "#e4dbc9");
+  gr.addColorStop(1, "#c4b69e");
   g.fillStyle = gr;
   g.fill(body);
   // Slip face in shade.
@@ -1970,8 +1970,8 @@ function paintDune(g, upx, v) {
   slip.quadraticCurveTo(cx + w * 0.35, 0.02, cx + 0.1, -h * 0.25);
   slip.closePath();
   gr = g.createLinearGradient(cx, -h, w, 0);
-  gr.addColorStop(0, "#a27c4a");
-  gr.addColorStop(1, "#c29d66");
+  gr.addColorStop(0, "#9c8a71");
+  gr.addColorStop(1, "#b4a58d");
   g.fillStyle = gr;
   g.fill(slip);
   g.beginPath();
@@ -1997,19 +1997,19 @@ function paintDune(g, upx, v) {
 
 function paintBarn(g, upx, v) {
   const px = 1 / upx;
-  const roofs = ["#4b4a4f", "#5a3b2e", "#3f4b57", "#6b6a66"];
+  const roofs = ["#636062", "#68594c", "#59685a", "#7c7b79"];
   softShadow(g, 0.1, 0.01, 0.28, 0.07, 0.34);
   // Silo behind.
   const sx = -0.2, sw = 0.055, sh = 0.24;
   let gr = g.createLinearGradient(sx - sw, 0, sx + sw, 0);
-  gr.addColorStop(0, "#f2f0e8");
-  gr.addColorStop(0.5, "#c9c7bd");
-  gr.addColorStop(1, "#86857e");
+  gr.addColorStop(0, "#f1f0ed");
+  gr.addColorStop(0.5, "#cdcbc8");
+  gr.addColorStop(1, "#93928f");
   g.fillStyle = gr;
   g.fillRect(sx - sw, -0.02 - sh, sw * 2, sh);
   g.beginPath();
   g.ellipse(sx, -0.02 - sh, sw, sw * 0.9, 0, Math.PI, 0);
-  g.fillStyle = "#9aa7b3";
+  g.fillStyle = "#acb6ac";
   g.fill();
   g.strokeStyle = "rgba(40,40,40,.6)";
   g.lineWidth = px;
@@ -2025,14 +2025,14 @@ function paintBarn(g, upx, v) {
     g.stroke();
   };
   outline([B, add(B), add(Cc), Cc]);
-  g.fillStyle = "#7e2a1f";
+  g.fillStyle = "#815b47";
   g.fill();
   outline([Cc, P, add(P), add(Cc)]);
   g.fillStyle = roofs[v % roofs.length];
   g.fill();
   gr = g.createLinearGradient(-0.13, -0.2, 0.03, 0);
-  gr.addColorStop(0, "#d0563c");
-  gr.addColorStop(1, "#a63a28");
+  gr.addColorStop(0, "#b48e75");
+  gr.addColorStop(1, "#9d7056");
   outline([A, B, Cc, P, D]);
   g.fillStyle = gr;
   g.fill();
@@ -2069,8 +2069,8 @@ function paintPivot(g, upx, v) {
   g.fillStyle = "rgba(60,48,20,.35)";
   g.fill();
   const gr = g.createRadialGradient(-pr * 0.35, -pr * 0.35, pr * 0.05, 0, 0, pr);
-  gr.addColorStop(0, ripe ? "#e6cd72" : "#a8cc5e");
-  gr.addColorStop(1, ripe ? "#c19c45" : "#5f8f35");
+  gr.addColorStop(0, ripe ? "#cebf9d" : "#b9b78a");
+  gr.addColorStop(1, ripe ? "#ac9a78" : "#8b8f5b");
   g.fillStyle = gr;
   g.beginPath();
   g.arc(0, 0, pr, 0, TAU);
@@ -2121,7 +2121,7 @@ function paintMeadow(g, upx, v, kind) {
     g.stroke();
   }
   if (kind === "c") {
-    const flowers = ["#f4dc5c", "#fbf6ea", "#c79ade", "#f0a04a", "#e86a5a"];
+    const flowers = ["#d3c192", "#f8f5f0", "#d2b6c0", "#ccad86", "#caa48e"];
     for (let p = 0; p < 3; p++) {
       const cx = (r() - 0.5) * 1.1, cy = (r() - 0.5) * 1.2, col = flowers[Math.floor(r() * flowers.length)];
       for (let k = 0; k < 9; k++) {
@@ -2136,7 +2136,7 @@ function paintMeadow(g, upx, v, kind) {
   for (let k = 0, m = 1 + Math.floor(r() * 3); k < m; k++) {
     const x = (r() - 0.5) * 1.1, y = (r() - 0.5) * 1.2, br = 0.02 + r() * 0.015;
     softShadow(g, x + br * 0.6, y + br * 0.2, br * 1.5, br * 0.5, 0.3);
-    g.fillStyle = "#8d877a";
+    g.fillStyle = "#96938e";
     g.beginPath();
     g.ellipse(x, y - br * 0.3, br, br * 0.7, 0, 0, TAU);
     g.fill();
@@ -2213,7 +2213,7 @@ function paintPasture(g, upx, v) {
       softShadow(g, x + 0.03, y + 0.005, 0.05, 0.015, 0.3);
       g.beginPath();
       g.arc(x, y - 0.025, 0.028, 0, TAU);
-      g.fillStyle = "#d9c27c";
+      g.fillStyle = "#c8bca1";
       g.fill();
       g.strokeStyle = "rgba(120,90,40,.7)";
       g.lineWidth = Math.max(px, 0.005);
@@ -2222,7 +2222,7 @@ function paintPasture(g, upx, v) {
       g.arc(x, y - 0.025, 0.013, 0, TAU);
       g.stroke();
     } else if (upx > 36) {
-      const c = ["#f2ede2", "#3b2f25", "#8a5a34", "#2a2420"][Math.floor(r() * 4)];
+      const c = ["#f0ede9", "#514941", "#8b7359", "#433f3b"][Math.floor(r() * 4)];
       softShadow(g, x + 0.02, y + 0.004, 0.04, 0.012, 0.3);
       g.fillStyle = c;
       g.beginPath();
@@ -2268,8 +2268,8 @@ function paintMarsh(g, upx, v) {
     g.lineWidth = Math.max(px * 2.5, 0.025);
     g.stroke();
     const gr = g.createLinearGradient(0, y - ry, 0, y + ry);
-    gr.addColorStop(0, "#2c6170");
-    gr.addColorStop(1, "#4a8c98");
+    gr.addColorStop(0, "#52784e");
+    gr.addColorStop(1, "#72976d");
     g.fillStyle = gr;
     g.fill();
     g.strokeStyle = "rgba(25,45,28,.6)";
@@ -2284,7 +2284,7 @@ function paintMarsh(g, upx, v) {
     g.lineTo(x + rx * 0.25, y + ry * 0.15);
     g.stroke();
     if (upx > 40) {
-      g.fillStyle = "#6f9a48";
+      g.fillStyle = "#95986c";
       for (let k = 0; k < 3; k++) {
         g.beginPath();
         g.arc(x + (r() - 0.5) * rx, y + (r() - 0.3) * ry * 0.8, 0.014, 0.4, TAU);
@@ -2300,14 +2300,14 @@ function paintMarsh(g, upx, v) {
     const lw = Math.max(px * 1.1, 0.009);
     for (let k = 0; k < m; k++) {
       const bx = cx + (r() - 0.5) * 0.08, hh = 0.09 + r() * 0.09, lean = (r() - 0.5) * 0.05;
-      g.strokeStyle = k % 3 ? "#5c7a36" : "#3c5626";
+      g.strokeStyle = k % 3 ? "#7f8058" : "#636545";
       g.lineWidth = lw;
       g.beginPath();
       g.moveTo(bx, cy);
       g.quadraticCurveTo(bx + lean * 0.3, cy - hh * 0.6, bx + lean, cy - hh);
       g.stroke();
       if (upx > 34 && k % 3 === 0) {
-        g.fillStyle = "#6b4528";
+        g.fillStyle = "#74604a";
         g.beginPath();
         g.ellipse(bx + lean * 0.9, cy - hh * 0.92, lw * 1.2, Math.max(0.022, px * 2.5), 0, 0, TAU);
         g.fill();

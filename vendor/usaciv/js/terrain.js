@@ -12,9 +12,9 @@ export const V1_TERRAIN = [
 export const DEFAULT_TABLES = {
   water: [
     { id: 0, name: "Land" },
-    { id: 1, name: "Ocean", color: "#1b4266", rule: "Water deeper than ~200 m, away from land." },
-    { id: 2, name: "Coast", color: "#2d6d97", rule: "Water next to land or shallower than 200 m." },
-    { id: 3, name: "Lake", color: "#3a80b0", rule: "Hex centre inside a Natural Earth lake." },
+    { id: 1, name: "Ocean", color: "#1d232b", rule: "Water deeper than ~200 m, away from land." },
+    { id: 2, name: "Coast", color: "#2c3a45", rule: "Water next to land or shallower than 200 m." },
+    { id: 3, name: "Lake", color: "#4a6876", rule: "Hex centre inside a Natural Earth lake." },
   ],
   relief: [
     { id: 0, name: "Flat", rule: "Gentle terrain." },
@@ -24,17 +24,17 @@ export const DEFAULT_TABLES = {
   ],
   cover: [
     { id: 0, key: "none", name: "Unknown" },
-    { id: 1, key: "forest_deciduous", name: "Deciduous forest", color: "#4f7a35" },
-    { id: 2, key: "forest_evergreen", name: "Evergreen forest", color: "#2f5f3a" },
-    { id: 3, key: "forest_mixed", name: "Mixed forest", color: "#436d36" },
-    { id: 4, key: "scrub", name: "Scrub & desert", color: "#b8a26a" },
-    { id: 5, key: "grassland", name: "Grassland", color: "#9fb35a" },
-    { id: 6, key: "pasture", name: "Pasture & hay", color: "#a8b862" },
-    { id: 7, key: "cropland", name: "Cropland", color: "#c2b65c" },
-    { id: 8, key: "wetland", name: "Wetland", color: "#4f7f68" },
-    { id: 9, key: "urban", name: "Urban", color: "#8c8780" },
-    { id: 10, key: "barren", name: "Barren", color: "#b9ab94" },
-    { id: 11, key: "ice", name: "Ice & snow", color: "#e8eef2" },
+    { id: 1, key: "forest_deciduous", name: "Deciduous forest", color: "#7b8057" },
+    { id: 2, key: "forest_evergreen", name: "Evergreen forest", color: "#606c4e" },
+    { id: 3, key: "forest_mixed", name: "Mixed forest", color: "#717756" },
+    { id: 4, key: "scrub", name: "Scrub & desert", color: "#afa38e" },
+    { id: 5, key: "grassland", name: "Grassland", color: "#a8a482" },
+    { id: 6, key: "pasture", name: "Pasture & hay", color: "#ada989" },
+    { id: 7, key: "cropland", name: "Cropland", color: "#b2a787" },
+    { id: 8, key: "wetland", name: "Wetland", color: "#78876c" },
+    { id: 9, key: "urban", name: "Urban", color: "#979592" },
+    { id: 10, key: "barren", name: "Barren", color: "#b9b3a9" },
+    { id: 11, key: "ice", name: "Ice & snow", color: "#edf1ed" },
   ],
 };
 
@@ -49,7 +49,8 @@ export function resolveTables(tables) {
   const out = {};
   for (const key of ["water", "relief", "cover"]) {
     const byId = new Map(DEFAULT_TABLES[key].map((t) => [t.id, { ...t }]));
-    for (const t of tables?.[key] || []) byId.set(t.id, { ...(byId.get(t.id) || {}), ...t });
+    // Zaps r14: the brand material palette (defaults above) wins over colours baked into the data file.
+    for (const t of tables?.[key] || []) { const d = byId.get(t.id) || {}; byId.set(t.id, { ...d, ...t, color: d.color ?? t.color }); }
     out[key] = [...byId.values()].sort((a, b) => a.id - b.id);
   }
   return out;
@@ -57,8 +58,8 @@ export function resolveTables(tables) {
 
 // Elevation colour ramp for land without land-cover data (Canada, Mexico, v1 files).
 const ELEV_STOPS = [
-  [-100, "#5d8a39"], [250, "#7c9744"], [700, "#a39c58"], [1400, "#b09366"], [2200, "#9a8068"], [3000, "#8c8078"],
-  [3800, "#d8dde0"],
+  [-100, "#888c5d"], [250, "#969468"], [700, "#9d957d"], [1400, "#a99c89"], [2200, "#9b9186"], [3000, "#95918d"],
+  [3800, "#dfe2df"],
 ].map(([e, c]) => [e, parseHex(c)]);
 
 export function elevColor(elev) {
@@ -74,5 +75,5 @@ export function elevColor(elev) {
   return ELEV_STOPS[ELEV_STOPS.length - 1][1];
 }
 
-export const OCEAN_DEEP = parseHex("#0d2a47");
-export const OCEAN_DEEP_CSS = "#0d2a47";
+export const OCEAN_DEEP = parseHex("#16191e");
+export const OCEAN_DEEP_CSS = "#16191e";

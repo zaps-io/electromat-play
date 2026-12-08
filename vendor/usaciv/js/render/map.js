@@ -298,7 +298,7 @@ function drawEdgeFog(ctx, vp, W, H) {
   const v = vp;
   if (v.x0 > band && v.y0 > band && v.x1 < W - band && v.y1 < H - band) return;
   // Beyond the map: misty deep ocean (not grey), so tall/portrait screens read as open sea.
-  const fog = (a) => `rgba(24,48,74,${a})`;
+  const fog = (a) => `rgba(24,27,32,${a})`;
   // Outside the rectangle: solid sea mist.
   ctx.fillStyle = fog(0.92);
   const big = 1e5;
@@ -482,13 +482,13 @@ function drawResources(ctx, vp, w, r0, r1, c0, c1, Rpx, filterSpec = null) {
     // medallions carry their own soft cast shadow; the value-pip ring shows the site's size within its type
     const id = t.icon || `r-${t.id}`;
     const pips = Math.max(1, Math.round((norm?.get(it) ?? 0) * 5));
-    if (!hasIcon(id) || !drawIcon(ctx, id, sx, sy, size, { bg: t.color || "#24384f", pips })) {
+    if (!hasIcon(id) || !drawIcon(ctx, id, sx, sy, size, { bg: t.color || "#26262e", pips })) {
       ctx.beginPath();
       ctx.arc(sx, sy, size / 2, 0, Math.PI * 2);
       ctx.fillStyle = css(t.rgb);
       ctx.fill();
       ctx.lineWidth = 1.5;
-      ctx.strokeStyle = "#c9a45c";
+      ctx.strokeStyle = "#b8bcc0";
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
@@ -505,9 +505,9 @@ function drawResources(ctx, vp, w, r0, r1, c0, c1, Rpx, filterSpec = null) {
     ctx.fillStyle = "rgba(18,14,8,.92)";
     ctx.fill();
     ctx.lineWidth = 1;
-    ctx.strokeStyle = "#c9a45c";
+    ctx.strokeStyle = "#b8bcc0";
     ctx.stroke();
-    ctx.fillStyle = "#f6e7bf";
+    ctx.fillStyle = "#f5f0e8";
     ctx.fillText(text, bx + bw / 2, by + bh / 2 + 0.5);
   }
   // Where each icon landed, in km (so hit tests and highlight rings survive pans of the cached layer).

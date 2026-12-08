@@ -37,7 +37,7 @@ export const WATER_OCEAN = 1, WATER_COAST = 2, WATER_LAKE = 3;
 
 /** Lakes: one brighter, fresher blue than the coastal sea (and the same family as the rivers), so a lake two hexes
  *  wide still reads as water at mid zoom. */
-export const LAKE_RGB = [64, 146, 202];
+export const LAKE_RGB = [74, 104, 118];
 const LAKE_CSS = `rgb(${LAKE_RGB.join(",")})`;
 
 let pendingShore = null; // {w, cells, opts}: queued by drawWater, drawn by the next drawRivers (or drawShore)
@@ -135,7 +135,7 @@ function makeWaveTile(dpr) {
     for (const m of marks) {
       g.beginPath();
       for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) shape(m, ox, oy, pass ? 0 : 1.1);
-      g.strokeStyle = pass ? `rgba(196,230,252,${m.a})` : `rgba(4,22,40,${m.a * 0.9})`;
+      g.strokeStyle = pass ? `rgba(218,225,230,${m.a})` : `rgba(18,22,26,${m.a * 0.9})`;
       g.lineWidth = pass ? 1 : 1.2;
       g.stroke();
     }
@@ -157,8 +157,8 @@ function makeMottleTile(dpr) {
         const cx = x + ox, cy = y + oy;
         if (cx + r < 0 || cy + r < 0 || cx - r > size || cy - r > size) continue;
         const gr = g.createRadialGradient(cx, cy, 0, cx, cy, r);
-        gr.addColorStop(0, light ? `rgba(120,190,230,${a})` : `rgba(0,10,25,${a * 1.4})`);
-        gr.addColorStop(1, light ? "rgba(120,190,230,0)" : "rgba(0,10,25,0)");
+        gr.addColorStop(0, light ? `rgba(164,178,186,${a})` : `rgba(10,12,15,${a * 1.4})`);
+        gr.addColorStop(1, light ? "rgba(164,178,186,0)" : "rgba(10,12,15,0)");
         g.fillStyle = gr;
         g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
       }
@@ -344,10 +344,10 @@ export function drawWaterGlyphs(ctx, cells, w, opts = {}) {
   }
   if (nShelf) {
     ctx.lineCap = "round";
-    ctx.strokeStyle = "rgba(110,185,220,.06)";
+    ctx.strokeStyle = "rgba(154,169,176,.06)";
     ctx.lineWidth = R * 0.55;
     ctx.stroke(shelf);
-    ctx.strokeStyle = "rgba(130,200,230,.06)";
+    ctx.strokeStyle = "rgba(170,184,190,.06)";
     ctx.lineWidth = R * 0.25;
     ctx.stroke(shelf);
   }
@@ -357,16 +357,16 @@ export function drawWaterGlyphs(ctx, cells, w, opts = {}) {
     const lw = Math.min(px(close ? 1.5 : 1.15), R * 0.04);
     ctx.save();
     ctx.translate(0, px(1.1));
-    ctx.strokeStyle = "rgba(3,20,38,.32)";
+    ctx.strokeStyle = "rgba(16,20,24,.32)";
     ctx.lineWidth = lw * 1.2;
     ctx.stroke(crests);
     ctx.restore();
-    ctx.strokeStyle = "rgba(205,236,252,.42)";
+    ctx.strokeStyle = "rgba(224,230,233,.42)";
     ctx.lineWidth = lw;
     ctx.stroke(crests);
   }
   if (nGlint) {
-    ctx.fillStyle = "rgba(240,250,255,.75)";
+    ctx.fillStyle = "rgba(246,248,249,.75)";
     ctx.fill(glints);
   }
 }
@@ -376,9 +376,9 @@ function blobSprite(devPerR) {
   const upx = bucketPx(devPerR, { min: 4, max: 48 });
   return getSprite("water:depth-blob", upx, { x0: -1.6, y0: -1.6, x1: 1.6, y1: 1.6 }, (g) => {
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1.6);
-    gr.addColorStop(0, "rgba(14,52,96,1)");
-    gr.addColorStop(0.45, "rgba(14,52,96,.6)");
-    gr.addColorStop(1, "rgba(14,52,96,0)");
+    gr.addColorStop(0, "rgba(47,55,63,1)");
+    gr.addColorStop(0.45, "rgba(47,55,63,.6)");
+    gr.addColorStop(1, "rgba(47,55,63,0)");
     g.fillStyle = gr;
     g.fillRect(-1.6, -1.6, 3.2, 3.2);
   });
@@ -630,7 +630,7 @@ export function drawShore(ctx, w, cells, opts = {}) {
   ctx.save();
   ctx.clip(G.waterRegion, "evenodd");
   if (lens) {
-    ctx.strokeStyle = "rgba(225,240,245,.45)";
+    ctx.strokeStyle = "rgba(233,236,237,.45)";
     ctx.lineWidth = px(2.2);
     if (nSea) ctx.stroke(sea);
     if (nLake) ctx.stroke(lake);
@@ -639,41 +639,41 @@ export function drawShore(ctx, w, cells, opts = {}) {
   }
   if (nSea) {
     // Shallows: turquoise, strongest against the land; then a soft foam band and a crisp waterline.
-    const bands = [[1.3, "rgba(70,170,180,.07)"], [0.85, "rgba(80,185,190,.085)"], [0.48, "rgba(110,205,205,.11)"]];
+    const bands = [[1.3, "rgba(114,134,136,.07)"], [0.85, "rgba(124,145,146,.085)"], [0.48, "rgba(148,167,167,.11)"]];
     for (const [k, style] of bands) {
       ctx.strokeStyle = style;
       ctx.lineWidth = Math.max(R * k, px(4));
       ctx.stroke(sea);
     }
-    ctx.strokeStyle = "rgba(225,245,248,.24)";
+    ctx.strokeStyle = "rgba(234,238,239,.24)";
     ctx.lineWidth = Math.max(R * 0.22, px(3));
     ctx.stroke(sea);
-    ctx.strokeStyle = "rgba(242,252,252,.62)";
+    ctx.strokeStyle = "rgba(246,248,248,.62)";
     ctx.lineWidth = Math.max(R * 0.075, px(2));
     ctx.stroke(sea);
   }
   if (nLake) {
     // Lakes: a lighter, cleaner rim so even a narrow lake reads at mid zoom.
-    ctx.strokeStyle = "rgba(140,210,230,.16)";
+    ctx.strokeStyle = "rgba(176,190,194,.16)";
     ctx.lineWidth = Math.max(R * 0.7, px(4));
     ctx.stroke(lake);
-    ctx.strokeStyle = "rgba(170,225,236,.2)";
+    ctx.strokeStyle = "rgba(196,208,210,.2)";
     ctx.lineWidth = Math.max(R * 0.3, px(3));
     ctx.stroke(lake);
-    ctx.strokeStyle = "rgba(236,248,246,.7)";
+    ctx.strokeStyle = "rgba(241,243,243,.7)";
     ctx.lineWidth = Math.max(R * 0.07, px(2.2));
     ctx.stroke(lake);
   }
   if (near && nSea) {
     ctx.setLineDash([R * 0.55, R * 0.24]);
     ctx.lineDashOffset = 0;
-    ctx.strokeStyle = "rgba(235,250,252,.4)";
+    ctx.strokeStyle = "rgba(242,245,245,.4)";
     ctx.lineWidth = Math.min(px(close ? 1.6 : 1.2), R * 0.05);
     ctx.stroke(surf1);
     if (close) {
       ctx.setLineDash([R * 0.32, R * 0.45]);
       ctx.lineDashOffset = R * 0.2;
-      ctx.strokeStyle = "rgba(225,245,250,.22)";
+      ctx.strokeStyle = "rgba(235,239,240,.22)";
       ctx.lineWidth = px(1.3);
       ctx.stroke(surf2);
     }
@@ -681,7 +681,7 @@ export function drawShore(ctx, w, cells, opts = {}) {
   }
   if (close && nLake) {
     ctx.setLineDash([R * 0.3, R * 0.3]);
-    ctx.strokeStyle = "rgba(225,245,250,.24)";
+    ctx.strokeStyle = "rgba(235,239,240,.24)";
     ctx.lineWidth = px(1.1);
     ctx.stroke(ripple);
     ctx.setLineDash([]);
@@ -692,15 +692,15 @@ export function drawShore(ctx, w, cells, opts = {}) {
   ctx.save();
   ctx.clip(G.landRegion, "evenodd");
   if (nSea) {
-    ctx.strokeStyle = "rgba(226,208,156,.55)";
+    ctx.strokeStyle = "rgba(198,194,184,.55)";
     ctx.lineWidth = Math.max(R * 0.13, px(2.6));
     ctx.stroke(sea);
-    ctx.strokeStyle = "rgba(246,232,190,.5)";
+    ctx.strokeStyle = "rgba(224,221,212,.5)";
     ctx.lineWidth = Math.max(R * 0.05, px(1.4));
     ctx.stroke(sea);
   }
   if (nLake) {
-    ctx.strokeStyle = "rgba(214,206,160,.42)";
+    ctx.strokeStyle = "rgba(193,191,182,.42)";
     ctx.lineWidth = Math.max(R * 0.09, px(2.2));
     ctx.stroke(lake);
   }
@@ -823,7 +823,7 @@ export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
 
   if (lens) {
     // Lens views: one quiet constant-width line, so the rivers orient without competing with the data.
-    ctx.strokeStyle = "rgba(120,170,210,.45)";
+    ctx.strokeStyle = "rgba(156,166,174,.45)";
     for (const rv of rivers) {
       if (!visible(rv, 10)) continue;
       ctx.lineWidth = mouthPx(rv.rank) * 0.8 / s;
@@ -860,12 +860,12 @@ export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
       nCentre++;
     }
   }
-  ctx.fillStyle = "rgba(38,52,30,.42)";
+  ctx.fillStyle = "rgba(40,43,39,.42)";
   for (const P of banks) ctx.fill(P);
-  ctx.fillStyle = "#3f8cc4";
+  ctx.fillStyle = "#67869c";
   for (const P of bodies) ctx.fill(P);
   if (nCentre) {
-    ctx.strokeStyle = "rgba(150,210,240,.55)";
+    ctx.strokeStyle = "rgba(186,198,204,.55)";
     ctx.lineWidth = Math.max(0.6, Math.min(2.2, Rpx * 0.035)) / s;
     ctx.stroke(centre);
   }

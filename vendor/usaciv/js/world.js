@@ -151,7 +151,7 @@ function terrainRGB(w, i) {
   }
   let c = landRGB(w, i);
   c = shade(c, (hash01(i, 7) - 0.5) * 0.08 + w.shadeK[i]);
-  if (owner[i] === FOREIGN) c = mix(shade(desaturate(c, 0.6), -0.3), [70, 82, 96], 0.25); // fog of war
+  if (owner[i] === FOREIGN) c = mix(shade(desaturate(c, 0.6), -0.3), [60, 60, 66], 0.25); // fog of war
   return c;
 }
 
@@ -164,7 +164,7 @@ export function terrainColors(w) {
 }
 
 const NO_DATA = parseHex("#55534d");
-const DIM_RGB = [36, 42, 52];
+const DIM_RGB = [36, 36, 42];
 
 export function lensScale(lens) {
   const [d0, d1] = lens.domain;
