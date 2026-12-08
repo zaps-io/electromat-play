@@ -1084,3 +1084,16 @@ button { border-radius: 8px; }
 #loading .ld-bar::after { content: ""; position: absolute; inset: 0; width: 35%; background: #00d4f5; border-radius: 2px; animation: ldrun 1.4s ease-in-out infinite; }
 @keyframes ldrun { 0% { transform: translateX(-100%); } 100% { transform: translateX(290%); } }
 #loading.error .ld-dots { color: #e63225; }
+
+/* r14 brand display face. The brand names Eurostile Extended Bold for commercial/display type
+   (source-md/Zaps_Brand_Identity.md; Drive brand-identity-legacy-2026-07-19.md). Eurostile is a commercial
+   licence, so Michroma (SIL OFL, self-hosted) stands in: same squared, extended, rounded-corner construction.
+   Used for display titles only; body stays Barlow, data stays mono / segmented / dot-matrix. */
+#loading .ld-title, #district-card h2, #district-name, #site-sheet h2, #help-card h2, #cv-name, #select-name,
+#age-city, #city-name, .panel h2, .advisor-title {
+  font-family: "Michroma", "Barlow Condensed", sans-serif; font-weight: 400; letter-spacing: 0.04em;
+}
+#loading .ld-title { font-size: 20px; letter-spacing: 0.5em; color: #f5f0e8; }
+#district-card h2, #district-name { font-size: 19px; }
+#cv-name, #select-name { font-size: 15px; }
+@media (max-width: 760px) { #district-card.folded #district-name { font-size: 15px; } #district-card h2 { font-size: 16px; } }
