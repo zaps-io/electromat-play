@@ -788,6 +788,18 @@ export function drawDistrict(ctx, w, h, plan, lens, focus, opts = {}) {
     for (const road of set) strokeChain(ctx, view, w, h, road.pts);
   }
   unclip();
+  // r14: hand the drawn road network (logical px) to the traffic overlay.
+  {
+    const runs = [];
+    for (const road of roads) {
+      for (const run of subchains(road.pts, view.mercator ? 80000 : 150)) {
+        const pts = run.map((pt) => ptLoc(view, pt, w, h));
+        if (pts.some(([x, y]) => x > -40 && y > -40 && x < w + 40 && y < h + 40)) runs.push({ k: road.k === "a" ? "a" : "f", pts });
+      }
+    }
+    const depots = (plan.depots || []).map((pin) => locate(view, pin.x, pin.y, w, h));
+    plan._traffic = { key: `${plan.cityId}:${Math.round(w)}x${Math.round(h)}:${runs.length}:${depots.length}`, runs, depots };
+  }
   const placed = [];
   ctx.textBaseline = "alphabetic";
   // 1. Markers first, so district names are placed around them and never under them.

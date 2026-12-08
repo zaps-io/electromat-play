@@ -16,6 +16,7 @@ import { createEmpireLayer, empireSites } from "./sites.js";
 import { CHARGE_YIELDS, forecast, stampCharge } from "./charge.js?v=r13";
 import { buildNetworkLenses } from "./network-lenses.js";
 import { cityPlan, drawDistrict, hitDistrict } from "./district.js?v=r13";
+import { createTraffic } from "./traffic.js?v=r14";
 import { artImage, setArtSlot } from "./art-slots.js?v=r13";
 
 const TOP = 40;
@@ -411,6 +412,14 @@ function main(bundle) {
   function districtScale(w, h) {
     return Math.max(0.78, Math.min(1, Math.min(w / 620, h / 420)));
   }
+  const traffic = createTraffic({
+    getCanvas: () => $("district-canvas"),
+    getPlan: () => district.plan,
+    getView: () => district.view,
+    getScale: (w, h) => districtScale(w, h),
+    visible: () => !!district.city && !$("district-view").hidden,
+  });
+  window.__TRAFFIC__ = traffic;
   function paintDistrict() {
     const canvas = $("district-canvas");
     const city = district.city;
@@ -430,6 +439,7 @@ function main(bundle) {
     drawDistrict(ctx, w / k, h / k, district.plan, district.lens, district.focus, {
       ticks: new URLSearchParams(location.search).has("ticks"),
     });
+    traffic.start();
     $("district-name").textContent = city.name;
     const f = city.forecast || forecast(city);
     const site = siteOf(city);
