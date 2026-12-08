@@ -1801,13 +1801,13 @@
         for (let c = 0; c < COLS; c++) {
           const o = owner[idx(c, r)];
           const b = biome[idx(c, r)];
-          let col = [118, 140, 68];
-          if (b === DESERT) col = [196, 164, 92];
-          else if (b === MOUNTAIN) col = [176, 172, 156];
-          else if (b === WATER) col = [24, 74, 118];
-          else if (b === ROAD) col = [132, 112, 74];
-          else if (b === GRAVEL) col = [188, 170, 114];
-          else if (b === VALLEY) col = [78, 128, 62];
+          let col = [150, 146, 118]; // r14 brand material palette
+          if (b === DESERT) col = [200, 182, 146];
+          else if (b === MOUNTAIN) col = [176, 172, 160];
+          else if (b === WATER) col = [44, 58, 69];
+          else if (b === ROAD) col = [120, 110, 96];
+          else if (b === GRAVEL) col = [190, 178, 150];
+          else if (b === VALLEY) col = [118, 124, 100];
           if (o && dot[o]) col = col.map((v, i) => v * 0.4 + dot[o][i] * 0.6);
           const p = (r * COLS + c) * 4;
           img.data[p] = col[0];
@@ -2123,7 +2123,7 @@
       for (const [c, r] of [[c0, r0], [c1, r0], [c1, r1], [c0, r1]]) out.push({ id: "props/lightpole", col: c, row: r, s: 1 });
       for (let c = c0 + 1; c < c1; c += 3) if (free(c, r1)) out.push({ id: "props/planter", col: c + 0.5, row: r1 + 0.45, s: 0.9 });
       for (let r = r0 + 1; r < r1; r += 3) if (free(c1, r)) out.push({ id: "props/tree", col: c1 + 0.45, row: r + 0.5, s: 1 });
-      // roadside pylon (unlettered identity face + amber board) at the road-facing corner
+      // roadside pylon (canonical ZAPS channel letters on the sign cabinet + amber board) at the road-facing corner
       let best = null;
       for (const [c, r] of [[c1, r1], [c0 - 1, r1], [c1, r0 - 1], [c0 - 1, r0 - 1]]) {
         let n = 0; for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) if (inside(c + dc, r + dr) && road[idx(c + dc, r + dr)]) n++;
@@ -4138,6 +4138,7 @@
       place: (kind, col, row) => placeBuilding(kind, col, row),
       train: (kind) => train(kind),
       focus: (col, row, zoom, lift) => focus(col, row, zoom, lift || 0),
+      pylons: () => (state.yardCity ? propsFor(state.yardCity).filter((pr) => pr.id === "props/pylon").map((pr) => ({ col: pr.col, row: pr.row })) : []),
       prepFleet: () => prepFleet(),
     };
   }

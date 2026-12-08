@@ -1,7 +1,7 @@
 // Stylized district map. Geometry is baked from OpenStreetMap and simplified.
 // Map data (c) OpenStreetMap contributors. No business names, no map tiles.
-import { forecast } from "./charge.js?v=r13";
-import { artImage } from "./art-slots.js?v=r13";
+import { forecast } from "./charge.js?v=r14";
+import { artImage } from "./art-slots.js?v=r14";
 
 // Cream veil strength per metro: busier textures get more, so labels stay readable.
 const VEIL = { "31080": 0.2, "35620": 0.16 };

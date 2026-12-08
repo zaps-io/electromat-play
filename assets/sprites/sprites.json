@@ -426,16 +426,16 @@
    "game_scale": 1.25
   },
   "props/pylon": {
-   "file": "props/pylon.webp",
-   "w": 150,
-   "h": 347,
-   "source": "OpenAI image API, Zaps Empire r13 art pass Dec 2026",
+   "file": "props/pylon_r14.webp",
+   "w": 220,
+   "h": 493,
+   "source": "OpenAI image API pylon + exact canonical zaps-wordmark-only-red.svg fabricated as channel letters (r14)",
    "anchor": {
-    "x": 74,
-    "y": 347
+    "x": 109,
+    "y": 493
    },
-   "bottom_y": 347,
-   "game_scale": 1.15
+   "bottom_y": 493,
+   "game_scale": 1.059
   },
   "props/lightpole": {
    "file": "props/lightpole.webp",
